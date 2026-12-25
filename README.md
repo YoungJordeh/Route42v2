@@ -4,6 +4,14 @@ Adaptief hardloopschema als web-app in één bestand: `index.html`. Gegevens bli
 
 Voor het icoon verwacht de pagina `R42_DEF.jpg` naast `index.html`. Dat bestand staat niet in deze repository.
 
+## Rekenregels
+
+- **Tempo's:** VDOT-formules van Daniels en Gilbert, uit je beste referentietijd van het afgelopen half jaar. Duurloop 62–70%, drempel 88%, interval 97,5%.
+- **Verwachte eindtijd:** Riegel (exponent 1,06) tot en met de halve marathon; daarboven extra verval op basis van je weekvolume, omdat 1,06 voor recreatieve lopers te optimistisch is ([Vickers & Vertosick, 2016](https://bmcsportsscimedrehabil.biomedcentral.com/articles/10.1186/s13102-016-0052-y)).
+- **Opbouw:** de lange duurloop groeit hooguit 10% (of 1,5 km) boven de langste van de vier weken ervoor. Aanleiding: [Frandsen e.a., 2025](https://pure.au.dk/portal/en/publications/how-much-running-is-too-much-identifying-high-risk-running-sessio/) vonden meer blessures bij sprongen boven 10% in één training.
+- **Maximale hartslag:** 208 − 0,7 × leeftijd (Tanaka, 2001).
+- **Streeftijd:** de haalbaarheidsgrenzen en de blessurekans zijn **vuistregels van de app zelf**, niet wetenschappelijk gevalideerd. Onderzoek naar trainingsbelasting en blessures is niet eenduidig.
+
 ## Testen
 
 ```sh
@@ -12,4 +20,4 @@ npx playwright install chromium
 npm test
 ```
 
-Elke regel begint met `PASS` of `FAIL`. Schermafbeeldingen komen in `tests/screenshots/`.
+Elke regel begint met `PASS` of `FAIL` (de browsertest ook met `AXE`). Schermafbeeldingen komen in `tests/screenshots/`.

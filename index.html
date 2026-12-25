@@ -158,6 +158,21 @@
   .predictions .label{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:.765rem; color:var(--text-muted); min-height:2rem;}
   .predictions strong{font-size:1.5rem; font-weight:700; font-variant-numeric:tabular-nums;}
 
+  /* ---- STREEFTIJD ---- */
+  .goal-time{font-size:1.5rem; font-weight:700; font-variant-numeric:tabular-nums; display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:8px 0 4px;}
+  .goal-card p{font-size:.882rem; color:var(--text-muted); margin:4px 0 0;}
+  .goal-card .btn{margin-top:14px;}
+  .goal-result > p{font-size:.882rem; margin:8px 0 0;}
+  .goal-result > .btn{margin-top:10px;}
+  .goal-result ul{font-size:.882rem; margin:8px 0 0; padding-left:1.2rem;}
+  .goal-result li{margin-bottom:4px;}
+  .compare{width:100%; border-collapse:collapse; margin-top:12px; font-size:.765rem; font-variant-numeric:tabular-nums;}
+  .compare th, .compare td{text-align:left; padding:8px 4px; border-bottom:.5px solid var(--border); vertical-align:top;}
+  .compare thead th{color:var(--text-muted); font-weight:600;}
+  .compare tbody th{font-weight:400; color:var(--text-muted);}
+  .compare td{font-weight:600;}
+  .goal-note{font-size:.706rem; color:var(--text-muted); margin:12px 0 0;}
+
   /* ---- ROUTE ---- */
   .timeline-wrap{overflow-x:auto; padding-bottom:4px;}
   .timeline{display:flex; align-items:flex-end; min-width:100%; position:relative; width:max-content;}
@@ -229,7 +244,7 @@
   input:not([type="radio"]):not([type="checkbox"])[aria-invalid="true"], select[aria-invalid="true"]{box-shadow:inset 0 0 0 2px var(--red);}
   input::placeholder{color:transparent;}
   input[type="date"]{-webkit-appearance:none; appearance:none; display:block;}
-  input:disabled{opacity:.4;}
+  input:disabled, .btn:disabled{opacity:.4;}
   @media (prefers-color-scheme: dark){ select option{background:var(--cell);} }
   .field{margin-bottom:14px; min-width:0;}
   .field > label, fieldset > legend{display:block; font-size:.765rem; color:var(--text-muted); margin-bottom:6px; padding:0;}
@@ -527,6 +542,7 @@
         <div class="legend-row"><span><b aria-hidden="true">✓</b>Gedaan</span><span><b class="adj" aria-hidden="true">–</b>Aangepast</span></div>
       </div>
       <div class="predictions" id="topPredictionWrap"></div>
+      <div class="card goal-card" id="goalCard"></div>
     </section>
 
     <section class="tab" id="tab-schema" hidden>
@@ -731,6 +747,28 @@
   </form>
 </dialog>
 
+<!-- STREEFTIJD -->
+<dialog class="sheet" id="goalOverlay" aria-labelledby="goalTitle">
+  <form class="modal" id="goalForm" novalidate>
+    <div class="sheet-bar">
+      <button type="button" class="btn plain" data-close="goalOverlay">Annuleren</button>
+      <h2 id="goalTitle">Streeftijd</h2>
+      <span></span>
+    </div>
+    <div class="field">
+      <label for="goalTime" id="goalTimeLabel">Streeftijd (u:mm:ss of mm:ss)</label>
+      <input type="text" id="goalTime" autocomplete="off">
+    </div>
+    <label class="check"><input type="checkbox" id="goalInjured"> Ik had het afgelopen jaar een hardloopblessure</label>
+    <div class="goal-result" id="goalResult" aria-live="polite"></div>
+    <div class="stack" id="goalActions">
+      <button type="button" class="btn" id="goalChooseBtn">Ga voor mijn streeftijd</button>
+      <button type="button" class="btn secondary" id="goalKeepBtn">Houd het voorgestelde schema</button>
+      <button type="button" class="btn plain quiet" id="goalRemoveBtn">Streeftijd verwijderen</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- PROFIEL VERWIJDEREN -->
 <dialog class="sheet" id="deleteConfirmOverlay" aria-labelledby="delTitle">
   <div class="modal">
@@ -801,6 +839,8 @@ function defaultUserState(){
     extras: {},
     nextRaceId: 1,
     dayPrefs: {},
+    goal: null,
+    injured: false,
     themeColor: null,
     theme: null,
     runnerEmoji: '🏃'
@@ -1242,6 +1282,16 @@ function calcPaces(limitW = Infinity, limitIdx = 999){
   const currentRaceSec = Math.max(eliteRaceSec, riegel(ref.timeSec, ref.distance, target, fade) * formFactor);
   const bioFeedbackOffset = getHrBioFeedbackUpTo(limitW, limitIdx);
 
+  // Ga je voor een streeftijd, dan lopen drempel- en intervaltempo geleidelijk mee (hooguit 6%)
+  const goal = activeGoal();
+  let gain = 0;
+  if(goal){
+    const week = Number.isFinite(limitW) ? limitW : currentWeekNum();
+    const last = Math.max(goal.fromWeek + 1, planWeekCount() - 2);
+    const progress = Math.max(0, Math.min(1, (week - goal.fromWeek) / (last - goal.fromWeek)));
+    gain = Math.max(0, Math.min(0.06, (currentRaceSec - goal.timeSec) / currentRaceSec)) * progress;
+  }
+
   return {
     vdot,
     eliteRaceSec,
@@ -1249,8 +1299,8 @@ function calcPaces(limitW = Infinity, limitIdx = 999){
     easyLow: paceAt(vdot, 0.70) + bioFeedbackOffset,
     easyHigh: paceAt(vdot, 0.62) + bioFeedbackOffset,
     racePace: currentRaceSec / target,
-    thresholdPace: paceAt(vdot, 0.88),
-    intervalPace: paceAt(vdot, 0.975),
+    thresholdPace: paceAt(vdot * (1 + gain), 0.88),
+    intervalPace: paceAt(vdot * (1 + gain), 0.975),
     exponent: fade,
     formFactor,
     bioFeedbackOffset,
@@ -1263,7 +1313,17 @@ function planWeekCount(){
   return Math.max(1, Math.floor(daysBetween(parseDate(state.startDate), parseDate(state.raceDate)) / 7) + 1);
 }
 
-function generatePlan(){
+// De streeftijd telt alleen als je ervoor gekozen hebt, en alleen voor dezelfde afstand
+function activeGoal(){
+  const g = state.goal;
+  return g && g.mode === 'goal' && Math.abs(g.km - (state.targetDistance || 42.195)) < 0.01 ? g : null;
+}
+function currentWeekNum(){
+  const d = daysBetween(parseDate(state.startDate), new Date());
+  return Math.max(1, Math.min(planWeekCount(), Math.floor(d/7) + 1));
+}
+
+function generatePlan(goal = activeGoal()){
   const startDate = parseDate(state.startDate);
   const raceDate = parseDate(state.raceDate);
   const totalWeeks = planWeekCount();
@@ -1300,6 +1360,10 @@ function generatePlan(){
     const isCutback = !isTaper && !isRaceWeek && i !== peakWeekIndex && (weekNum % 4 === 0);
     const weekStart = addDays(startDate, i*7);
 
+    // Extra's van de streeftijd gelden vanaf de week waarin je ervoor koos
+    const push = !!goal && weekNum >= goal.fromWeek && !isRaceWeek;
+    const fast = push && goal.settings.growth === 'fast';
+
     // V-factor right before this week started determines layout
     let wStartVFactor = getVFactorUpTo(weekNum, -1);
 
@@ -1310,12 +1374,14 @@ function generatePlan(){
       lr = Math.round(Math.max(...built) * 0.6 * ((wStartVFactor-1)*0.5 + 1));
     } else {
       const progress = peakWeekIndex>0 ? Math.min(1, i/peakWeekIndex) : 1;
-      lr = startLR + (peakLR-startLR)*progress;
+      const peak = fast ? Math.max(peakLR, Math.min(34, absPeakLR*1.1, startLR + peakWeekIndex*maxInc*1.4)) : peakLR;
+      lr = startLR + (peak-startLR)*progress;
       if(isCutback) lr *= 0.75;
       lr *= wStartVFactor;
       // Blessurepreventie: hooguit 10% (of 1,5 km) verder dan je langste van de vier weken ervoor
       const ref = Math.max(...built.slice(-4));
-      lr = Math.min(lr, ref + Math.max(1.5, ref*0.1));
+      // Voor een streeftijd die dat vraagt: 15% (of 2,5 km), met meer blessurerisico
+      lr = Math.min(lr, ref + (fast ? Math.max(2.5, ref*0.15) : Math.max(1.5, ref*0.1)));
       lr = Math.floor(lr*2)/2;
       if(!isCutback) built.push(lr);
     }
@@ -1334,6 +1400,8 @@ function generatePlan(){
     if(wStartVFactor > 1.05) baseDays = Math.min(maxD, baseDays + 1);
 
     let runDays = Math.max(minD, Math.min(maxD, Math.round(baseDays)));
+    if(push && !isCutback && !isTaper && goal.settings.extraDays) runDays = Math.max(runDays, Math.min(6, runDays + goal.settings.extraDays));
+    const harder = push && !isTaper && !isCutback && goal.settings.extraDays > 0;
     const raceDayIdx = Math.max(0, Math.min(6, daysBetween(weekStart, raceDate)));
     if (isRaceWeek) runDays = Math.min(runDays, raceDayIdx > 0 ? 2 : 1);
 
@@ -1345,12 +1413,19 @@ function generatePlan(){
           sessions.push({idx:1, type:'easy', label:'Losloopje', detail:'Kort en heel rustig om de benen los te maken', km: Math.min(3, target*0.5), meta:{kind:'recovery'}});
       }
     } else {
-      sessions.push({idx:0, type:'long', label:'Lange duurloop', detail:'Rustig tempo', km: lr, meta:{kind:'longrun'}});
+      const longRun = {idx:0, type:'long', label:'Lange duurloop', detail:'Rustig tempo', km: lr, meta:{kind:'longrun'}};
+      // Om de week, in de tweede helft van de opbouw: een stuk op streeftempo
+      if(push && !isCutback && !isTaper && target >= 10 && weekNum % 2 === 0 && progressRatio >= 0.4){
+          const x = Math.max(2, Math.round(lr*0.25));
+          longRun.detail = `Rustig tempo, de laatste ${x} km op streeftempo`;
+          longRun.meta.racePaceKm = x;
+      }
+      sessions.push(longRun);
 
       const isTempo = weekNum % 2 === 1;
       let qDetail, qMeta;
-      let mins = Math.round(Math.min(35, 15 + weekNum*1.5));
-      const reps = Math.min(9, 4 + Math.floor(weekNum/3));
+      let mins = Math.round(Math.min(35, 15 + weekNum*1.5)) + (harder ? 5 : 0);
+      const reps = Math.min(9, 4 + Math.floor(weekNum/3)) + (harder ? 1 : 0);
       
       if(isTempo){
         qMeta = {kind:'tempo', minutes: mins};
@@ -1531,6 +1606,211 @@ function dayLabel(date, opts){
 }
 
 
+// ---------- STREEFTIJD ----------
+// Vuistregels: hoeveel sneller je met goede training kunt worden (per week, en maximaal)
+const IMPROVEMENT = { low:{rate:.006, cap:.10, km:10}, med:{rate:.0045, cap:.08, km:22}, high:{rate:.003, cap:.06, km:40}, elite:{rate:.002, cap:.04, km:60} };
+const VERDICTS = {
+  ruim:          {label:'Ruim binnen bereik', cls:'high', text:'Je verwachte tijd is nu al sneller dan je streeftijd.'},
+  haalbaar:      {label:'Haalbaar', cls:'high', text:'Dit past bij het voorgestelde schema, als je het volgt en heel blijft.'},
+  ambitieus:     {label:'Ambitieus', cls:'', text:'Het kan, maar reken op een zwaarder schema.'},
+  zwaar:         {label:'Zeer ambitieus', cls:'low', text:'De kans is klein. Je moet er harder voor trainen, met meer risico.'},
+  onrealistisch: {label:'Niet realistisch', cls:'low', text:'Voor deze wedstrijd ligt dit te ver van wat je nu kunt.'}
+};
+
+function planStats(plan, fromWeek){
+  const build = plan.filter(w => !w.isRaceWeek && w.weekNum >= fromWeek);
+  const lrs = plan.map(w => w.lr);
+  let step = 0;
+  build.forEach(w => {
+    const i = w.weekNum - 1;
+    if(i > 0 && !w.isTaper) step = Math.max(step, w.lr / Math.max(...lrs.slice(Math.max(0,i-4), i)) - 1);
+  });
+  return {
+    days: Math.max(0, ...build.map(w => w.runDays)),
+    peakKm: Math.max(0, ...build.map(w => w.sessions.reduce((a,s)=>a+(s.km||0), 0))),
+    longRun: Math.max(0, ...build.map(w => w.lr)),
+    step
+  };
+}
+
+function injuryRisk(stats, verdict, injured){
+  const lv = IMPROVEMENT[state.pastVolume] || IMPROVEMENT.med;
+  let points = 0; const reasons = [];
+  const add = (n, why) => { points += n; reasons.push(why); };
+  const ratio = stats.peakKm / lv.km;
+  if(ratio > 2.2) add(2, 'je zwaarste week is ruim het dubbele van wat je nu loopt');
+  else if(ratio > 1.6) add(1, 'je zwaarste week ligt flink boven wat je nu loopt');
+  if(stats.step > 0.2) add(1, 'grote sprongen in je lange duurloop');
+  if(stats.days > (state.maxDays || 4)) add(1, 'meer loopdagen dan je had ingesteld');
+  if(state.pastVolume === 'low') add(1, 'weinig recente loopkilometers');
+  if(injured) add(2, 'een blessure in het afgelopen jaar');
+  if(verdict === 'zwaar' || verdict === 'onrealistisch') add(2, 'trainen boven je huidige niveau');
+  else if(verdict === 'ambitieus') add(1, 'een ambitieus doel');
+  return { level: points <= 1 ? 'Gewoon' : points <= 3 ? 'Verhoogd' : 'Hoog', reasons };
+}
+
+// Geeft null terug als er nog geen tempo bekend is
+function assessGoal(goalSec, injured){
+  const p = calcPaces();
+  if(!p) return null;
+  const km = state.targetDistance || 42.195;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const start = parseDate(state.startDate);
+  const from = today > start ? today : start;
+  const weeks = Math.max(0, Math.floor(daysBetween(from, parseDate(state.raceDate)) / 7));
+  const lv = IMPROVEMENT[state.pastVolume] || IMPROVEMENT.med;
+  const possible = Math.min(lv.cap, lv.rate * Math.max(0, weeks - 1));
+  const needed = (p.currentRaceSec - goalSec) / p.currentRaceSec;
+
+  // Aangepast schema gaat in deze week als die net begint, anders volgende week
+  const cur = currentWeekNum();
+  const fromWeek = daysBetween(addDays(start, (cur-1)*7), today) <= 0 ? cur : Math.min(planWeekCount(), cur + 1);
+
+  const verdict = needed <= 0 ? 'ruim' : needed <= possible ? 'haalbaar' : needed <= possible*1.35 + .005 ? 'ambitieus' : needed <= possible*1.8 + .01 ? 'zwaar' : 'onrealistisch';
+
+  const proposedPlan = generatePlan(null);
+  const proposed = planStats(proposedPlan, fromWeek);
+  // Komt de lange duurloop niet ver genoeg, dan waarschuwen we los van de tijd
+  const wanted = km > 30 ? 26 : km > 15 ? 15 : 0;
+  const longest = Math.max(proposed.longRun, state.longestRun || 0);
+  const shortLongRun = longest < wanted;
+
+  const harder = verdict === 'ambitieus' || verdict === 'zwaar' || verdict === 'onrealistisch';
+  const settings = {
+    extraDays: harder && !injured ? 1 : 0,
+    growth: !injured && (verdict === 'zwaar' || verdict === 'onrealistisch') ? 'fast' : 'normal'
+  };
+  const goal = { mode:'goal', km, timeSec: goalSec, fromWeek, settings };
+  const goalPlan = generatePlan(goal);
+  const target = planStats(goalPlan, fromWeek);
+
+  return {
+    paces: p, weeks, needed, possible, verdict, goal, proposed, target, shortLongRun, wanted, longest,
+    realisticSec: Math.ceil(p.currentRaceSec * (1 - possible) / 30) * 30,
+    riskProposed: injuryRisk(proposed, 'haalbaar', injured),
+    riskTarget: injuryRisk(target, verdict, injured)
+  };
+}
+
+// Leest de streeftijd en vangt typfouten op
+function readGoalTime(text){
+  const km = state.targetDistance || 42.195;
+  const sec = parseTimeToSec(text);
+  if(!sec) return { error: 'Gebruik u:mm:ss of mm:ss, bijvoorbeeld 3:45:00.' };
+  const pace = sec / km;
+  if(pace < 165){
+    const asHours = parseTimeToSec(text.trim() + ':00');
+    return { error: asHours && asHours/km >= 165 && asHours/km <= 900
+      ? `Bedoel je ${secToTime(asHours)}? Zet er dan :00 achter.`
+      : 'Dat is sneller dan het wereldrecord. Controleer je tijd.' };
+  }
+  if(pace > 900) return { error: 'Dat is langzamer dan wandeltempo. Controleer je tijd.' };
+  return { sec };
+}
+
+let goalDraft = null;
+function renderGoalResult(){
+  const box = $('goalResult'), input = $('goalTime');
+  const text = input.value.trim();
+  clearErrors($('goalForm'));
+  goalDraft = null;
+  $('goalChooseBtn').disabled = $('goalKeepBtn').disabled = true;
+  if(!text){ box.innerHTML = '<p class="subtitle">Vul een tijd in om te zien of die haalbaar is.</p>'; return; }
+  const read = readGoalTime(text);
+  if(read.error){ box.innerHTML = `<p class="field-error">${read.error}</p>`; return; }
+  const a = assessGoal(read.sec, $('goalInjured').checked);
+  if(!a) return;
+  goalDraft = a;
+  $('goalChooseBtn').disabled = $('goalKeepBtn').disabled = false;
+
+  const v = VERDICTS[a.verdict];
+  const pct = x => `${(x*100).toFixed(x < .095 ? 1 : 0).replace('.', ',')}%`;
+  const pacePeak = a.paces.thresholdPace;
+  const gain = Math.max(0, Math.min(.06, a.needed));
+  const goalThreshold = paceAt(a.paces.vdot * (1 + gain), 0.88);
+
+  const changes = [];
+  if(a.target.days > a.proposed.days) changes.push(`Meer loopdagen: ${a.target.days} in plaats van ${a.proposed.days} per week`);
+  if(a.target.peakKm > a.proposed.peakKm + 1) changes.push(`Meer kilometers: je zwaarste week gaat van ${Math.round(a.proposed.peakKm)} naar ${Math.round(a.target.peakKm)} km`);
+  if(a.goal.settings.growth === 'fast') changes.push('Snellere opbouw van je lange duurloop, met meer kans op blessures');
+  if(secToPace(goalThreshold) !== secToPace(pacePeak)) changes.push(`Hardere tempo’s: drempeltempo loopt geleidelijk op van ${secToPace(pacePeak)} naar ${secToPace(goalThreshold)} /km`);
+  if(a.goal.km >= 10) changes.push(`Stukken op streeftempo (${secToPace(goalTrainingPace(a.paces, a.goal))} /km) in je lange duurloop`);
+  if($('goalInjured').checked) changes.push('Vanwege je blessure voegen we geen loopdag en geen snellere opbouw toe');
+
+  const row = (label, x, y) => `<tr><th scope="row">${label}</th><td>${x}</td><td>${y}</td></tr>`;
+  const compare = a.proposed.days ? `<table class="compare">
+      <thead><tr><th scope="col"><span class="sr-only">Onderdeel</span></th><th scope="col">Voorgesteld</th><th scope="col">Streeftijd</th></tr></thead>
+      <tbody>
+        ${row('Loopdagen (max.)', a.proposed.days, a.target.days)}
+        ${row('Zwaarste week', Math.round(a.proposed.peakKm)+' km', Math.round(a.target.peakKm)+' km')}
+        ${row('Langste duurloop', km(a.proposed.longRun), km(a.target.longRun))}
+        ${row('Kans op blessures', a.riskProposed.level, a.riskTarget.level)}
+      </tbody></table>` : '';
+
+  box.innerHTML = `
+    <p><span class="score-badge ${v.cls}">${v.label}</span></p>
+    <p>${v.text}</p>
+    <p>Verwacht nu: <strong>${secToTime(a.paces.currentRaceSec)}</strong>. ${a.needed > 0
+      ? `Je moet <strong>${pct(a.needed)}</strong> sneller worden in ${a.weeks} ${a.weeks===1?'week':'weken'}; voor jouw niveau is tot ongeveer ${pct(a.possible)} gebruikelijk.`
+      : 'Je hoeft niet sneller te worden om dit te halen.'}</p>
+    ${a.shortLongRun ? `<p class="extra-warn">Je langste duurloop komt op ${km(a.longest)}. Voor deze afstand is minstens ${a.wanted} km aan te raden. Meer weken voorbereiding helpt het meest.</p>` : ''}
+    ${a.verdict === 'onrealistisch' || a.verdict === 'zwaar' ? `<button type="button" class="btn secondary small" id="goalRealisticBtn">Vul een realistischer doel in: ${secToTime(a.realisticSec)}</button>` : ''}
+    ${changes.length ? `<h3 class="subhead">Als je voor je streeftijd gaat</h3><ul>${changes.map(c=>`<li>${c}</li>`).join('')}</ul>` : ''}
+    ${compare}
+    ${a.riskTarget.reasons.length && a.proposed.days ? `<p class="goal-note">Meegewogen voor het blessurerisico: ${a.riskTarget.reasons.join(', ')}.</p>` : ''}
+    <p class="goal-note">${a.goal.fromWeek > currentWeekNum() ? `Het aangepaste schema gaat in vanaf week ${a.goal.fromWeek}. ` : ''}Dit zijn vuistregels, geen garantie en geen medisch advies.</p>`;
+
+  const real = $('goalRealisticBtn');
+  if(real) real.onclick = ()=>{ input.value = secToTime(a.realisticSec); renderGoalResult(); input.focus(); };
+}
+
+function openGoalSheet(){
+  const g = state.goal && Math.abs(state.goal.km - (state.targetDistance||42.195)) < 0.01 ? state.goal : null;
+  $('goalTimeLabel').textContent = `Streeftijd op ${km(state.targetDistance)} (u:mm:ss of mm:ss)`;
+  $('goalTime').value = g ? secToTime(g.timeSec) : '';
+  $('goalInjured').checked = !!state.injured;
+  $('goalRemoveBtn').hidden = !g;
+  renderGoalResult();
+  openDialog('goalOverlay');
+  $('goalOverlay').scrollTop = 0;
+}
+
+function chooseGoal(mode){
+  if(!goalDraft) return;
+  const goal = { ...goalDraft.goal, mode };
+  const injured = $('goalInjured').checked;
+  closeDialog('goalOverlay');
+  undoable(mode === 'goal' ? 'Schema gericht op je streeftijd' : 'Je houdt het voorgestelde schema', ()=>{ state.goal = goal; state.injured = injured; });
+}
+
+function renderGoalCard(){
+  const card = $('goalCard');
+  const today = new Date(); today.setHours(0,0,0,0);
+  card.hidden = today > parseDate(state.raceDate);
+  if(card.hidden) return;
+  const g = state.goal && Math.abs(state.goal.km - (state.targetDistance||42.195)) < 0.01 ? state.goal : null;
+
+  if(!calcPaces()){
+    card.innerHTML = `<h2>Streeftijd</h2><p>Voeg eerst een referentietijd toe of log een training. Dan kunnen we zeggen of een streeftijd haalbaar is.</p>
+      <button type="button" class="btn secondary full">Referentietijd toevoegen</button>`;
+    card.querySelector('button').onclick = ()=>openRaceModal(null);
+    return;
+  }
+  if(!g){
+    card.innerHTML = `<h2>Streeftijd</h2><p>Heb je een tijd in je hoofd voor de ${km(state.targetDistance)}? Kijk of die haalbaar is en wat dat voor je schema betekent.</p>
+      <button type="button" class="btn secondary full">Streeftijd invullen</button>`;
+  } else {
+    const a = assessGoal(g.timeSec, !!state.injured);
+    const v = VERDICTS[a.verdict];
+    card.innerHTML = `<h2>Streeftijd</h2>
+      <div class="goal-time">${secToTime(g.timeSec)} <span class="score-badge ${v.cls}">${v.label}</span></div>
+      <p>${g.mode === 'goal' ? `Je schema is hierop gericht vanaf week ${g.fromWeek}.` : 'Je volgt het voorgestelde schema.'} Verwacht nu: ${secToTime(a.paces.currentRaceSec)}.</p>
+      ${a.shortLongRun ? '<p>Let op: je lange duurloop komt nog niet ver genoeg voor deze afstand.</p>' : ''}
+      <button type="button" class="btn secondary full">Bekijk of wijzig</button>`;
+  }
+  card.querySelector('button').onclick = openGoalSheet;
+}
+
 // ---------- DAGVOORKEUREN ----------
 function renderDayPrefs(week){
   const plan = computeDayPlan(week);
@@ -1578,10 +1858,17 @@ function renderDayPrefs(week){
   return plan;
 }
 
+// Trainen op streeftempo gaat nooit meer dan 8% boven wat je nu kunt
+function goalTrainingPace(p, goal){ return Math.max(goal.timeSec, p.currentRaceSec*0.92) / goal.km; }
+
 function sessionPaceLabel(s, p){
   if(!p) return 'Voeg een referentietijd toe of log een training om je tempo te zien';
+  const goal = activeGoal();
   if(s.type==='long'){
-    if(s.meta.kind==='race') return `Doeltempo: ${secToPace(p.currentRaceSec/(state.targetDistance||42.195))}/km`;
+    if(s.meta.kind==='race') return goal
+      ? `Streeftempo: ${secToPace(goal.timeSec/goal.km)}/km · verwacht nu: ${secToPace(p.racePace)}/km`
+      : `Doeltempo: ${secToPace(p.racePace)}/km`;
+    if(s.meta.racePaceKm && goal) return `Tempo: ${secToPace(p.easyLow)} – ${secToPace(p.easyHigh)}/km, laatste ${s.meta.racePaceKm} km: ${secToPace(goalTrainingPace(p, goal))}/km`;
     return `Tempo: ${secToPace(p.easyLow)} – ${secToPace(p.easyHigh)}/km`;
   }
   if(s.type==='easy'){
@@ -1618,7 +1905,8 @@ const km = v => `${Math.round(v*10)/10} km`;
 function sessionInfoHtml(week, s){
   const paces = s.isExtra ? calcPaces(week.weekNum, 50) : calcPaces(week.weekNum, s.idx);
   const pace = sessionPaceLabel(s, paces);
-  const hr = sessionHrLabel(s);
+  let hr = sessionHrLabel(s);
+  if(hr && s.meta.racePaceKm) hr += ', rustige deel';
   const tip = getSessionTooltip(s);
   return `
     <div class="session-detail">${esc(s.detail)} ${tip ? infoBtn(s.label, tip) : ''}</div>
@@ -1942,6 +2230,7 @@ function render(){
   if(selectedWeekIdx===null || selectedWeekIdx >= currentPlan.length) selectedWeekIdx = findCurrentWeekIdx(currentPlan);
 
   renderPaces();
+  renderGoalCard();
   renderToday();
   renderProfile();
   renderHRZones();
@@ -2050,7 +2339,9 @@ function renderHRZones(){
 function renderWeekPanel(){
   const w = currentPlan[selectedWeekIdx];
   $('weekTitle').textContent = `Week ${w.weekNum} van ${currentPlan.length}`;
-  const phaseLabel = w.isRaceWeek ? 'Wedstrijdweek' : w.isTaper ? 'Afbouwweek: rustig naar de start toe' : w.isCutback ? 'Herstelweek: bewust wat minder' : 'Opbouwweek';
+  const goal = activeGoal();
+  const phaseLabel = (w.isRaceWeek ? 'Wedstrijdweek' : w.isTaper ? 'Afbouwweek: rustig naar de start toe' : w.isCutback ? 'Herstelweek: bewust wat minder' : 'Opbouwweek')
+    + (goal && w.weekNum >= goal.fromWeek && !w.isRaceWeek ? ' · gericht op je streeftijd' : '');
 
   const endDate = addDays(w.weekStart, 6);
   const dayPlan = renderDayPrefs(w);
@@ -2522,6 +2813,13 @@ function setupEventListeners() {
     $('logTime').placeholder = isPace ? '5:00' : '30:00';
   };
   $('logRepeat').onchange = e => { $('repeatUntilWrap').hidden = !e.target.checked; };
+
+  $('goalForm').addEventListener('submit', e=>e.preventDefault());
+  $('goalTime').oninput = renderGoalResult;
+  $('goalInjured').onchange = renderGoalResult;
+  $('goalChooseBtn').onclick = ()=>chooseGoal('goal');
+  $('goalKeepBtn').onclick = ()=>chooseGoal('plan');
+  $('goalRemoveBtn').onclick = ()=>{ closeDialog('goalOverlay'); undoable('Streeftijd verwijderd', ()=>{ state.goal = null; }); };
 
   $('raceForm').addEventListener('submit', e=>{ e.preventDefault(); saveRace(); });
   $('raceInputType').onchange = e => {
