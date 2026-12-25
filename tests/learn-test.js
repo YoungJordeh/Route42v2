@@ -74,6 +74,7 @@ const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   await p.waitForFunction(() => state.history.length === 2, null, { timeout: 3000 }).catch(() => {});
   const gpx = await p.evaluate(() => state.history.find(r => r.source === 'gpx'));
   ok(gpx && Math.abs(gpx.distance - 5.45) < 0.1 && gpx.timeSec === 1800 && gpx.hr === 141, `GPX gelezen (${gpx && gpx.distance} km, ${gpx && gpx.timeSec} s)`);
+  ok(/Alleen lopen vanaf \d+ \w+\.? tellen mee/.test(await p.textContent('#historyForm')), 'venster noemt tot hoe ver terug lopen meetellen');
   await p.locator('#histFileBtn').scrollIntoViewIfNeeded(); await shot('23-bestanden');
   const gpxFile = (name, day) => ({ name, mimeType: 'application/gpx+xml', buffer: Buffer.from(`<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><type>running</type><trkseg>${Array.from({ length: 121 }, (_, i) => `<trkpt lat="${52 + i * 15 * 3 / 111195}" lon="5"><time>${new Date(Date.now() - day * 864e5 + i * 15000).toISOString()}</time></trkpt>`).join('')}</trkseg></trk></gpx>`) });
   await p.setInputFiles('#histFile', [gpxFile('a.gpx', 30), gpxFile('b.gpx', 40)]);

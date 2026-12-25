@@ -859,7 +859,7 @@
     <button type="button" class="btn plain" id="historyUndo" hidden>Ongedaan maken</button>
     <div id="historyAdded"></div>
     <h3 class="subhead">Meerdere lopen uit Strava</h3>
-    <p class="goal-note">Vraag op de Strava-website een export van je gegevens aan. Kies uit het zipbestand <b>activities.csv</b> (al je lopen in één keer), of selecteer meerdere GPX-bestanden. De bestanden blijven op je apparaat.</p>
+    <p class="goal-note">Vraag op de Strava-website een export van je gegevens aan. Kies uit het zipbestand <b>activities.csv</b> (al je lopen in één keer), of selecteer meerdere GPX-bestanden. <b>Alleen lopen vanaf <span id="histSince"></span> tellen mee</b>: oudere zeggen weinig over je conditie van nu. Je hoeft ze niet eerst weg te halen, de app slaat ze over. De bestanden blijven op je apparaat.</p>
     <input type="file" id="histFile" accept=".csv,.gpx" multiple hidden>
     <button type="button" class="btn full" id="histFileBtn">Kies bestanden</button>
   </form>
@@ -1407,7 +1407,7 @@ function bestReference(){
 // Zonder referentietijd: ruwe, voorzichtige schatting uit je logs
 function referenceFromLogs(limitW, limitIdx){
   let best = null;
-  [...(state.history || []).slice(0, 12).map(log => ({log})), ...getHistoricalLogsUpTo(limitW, limitIdx).slice(-12)].forEach(item => {
+  [...(state.history || []).filter(r => daysBetween(parseDate(r.date), new Date()) <= 120).slice(0, 12).map(log => ({log})), ...getHistoricalLogsUpTo(limitW, limitIdx).slice(-12)].forEach(item => {
     const l = item.log;
     if(l.skipped || l.isSport || !(l.distance >= 2) || !l.timeSec) return;
     const hard = l.feel === 'hard' || (item.type === 'core' && item.idx === 1);
@@ -2560,6 +2560,7 @@ function afterHistoryChange(text, oldTime, before){
 
 function openHistorySheet(run){
   $('historyForm').reset();
+  $('histSince').textContent = fmtDate(addDays(new Date(), -120));
   fillHistoryForm(run);
   historyMessage('');
   renderHistoryAdded();

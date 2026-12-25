@@ -210,3 +210,7 @@ set({ restHr: 55, history: [easyRun(5), easyRun(9)] }); const zl = f.zonePaces(f
 ok(check(zl) && zl[1].own && !zl[4].own && zl.every((x, i) => x.fast <= zm[i].fast + 1), `alle zones volgen je eigen lopen (zone 1 t/m 5: ${zl.map(x => f.secToPace(x.fast)).join(', ')})`);
 set({ restHr: 55, history: [easyRun(5, 180, 270), easyRun(9, 180, 270)] });
 ok(check(f.zonePaces(f.calcPaces())), 'ook bij uitschieters blijven de zones op volgorde');
+
+// oude lopen tellen niet mee, ook niet zonder referentietijd
+set({ races: [], history: [easyRun(400, 140, 300)] });
+ok(f.calcPaces() === null, 'een loop van meer dan vier maanden oud bepaalt geen tempo');
