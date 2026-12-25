@@ -143,6 +143,8 @@
   .countdown{text-align:right; margin-left:auto;}
   .countdown-num{font-size:2.4rem; font-weight:700; color:var(--accent-text); display:block; line-height:1; font-variant-numeric:tabular-nums;}
   .countdown-label{font-size:.706rem; color:var(--text-muted);}
+  .countdown-date{display:block; font-size:.706rem; font-weight:600;}
+  .predictions small{display:block; font-size:.706rem; color:var(--text-muted); margin-top:2px;}
   .card{background:var(--card); border-radius:var(--radius-xl); padding:16px; margin-bottom:16px;}
   .card h2{font-size:1.294rem; line-height:1.27; font-weight:700;}
   .card-head{margin-bottom:12px;}
@@ -218,6 +220,13 @@
   .score-badge.high{background:var(--green-tint); color:var(--green-text);}
   .week-score-wrap{margin-top:16px; padding-top:16px; border-top:.5px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;}
   .week-score-text{font-size:.882rem; font-weight:600;}
+  .week-notes{font-size:.882rem; background:var(--cell); border-radius:var(--radius-md); padding:12px 14px; margin-bottom:14px;}
+  .week-notes ul{margin:6px 0 0; padding-left:1.2rem;}
+  .week-notes li{margin-bottom:4px;}
+  .why li{margin-bottom:12px; font-size:.882rem;}
+  .why ul{padding-left:1.2rem; margin:0 0 12px;}
+  .why a{color:var(--accent-text);}
+  .why p{font-size:.882rem; color:var(--text-muted);}
   .extra-warn{font-size:.882rem; color:var(--amber-text); background:var(--amber-tint); border-radius:var(--radius-md); padding:10px 14px; margin-bottom:14px;}
   .field-error{color:var(--red-text); font-size:.765rem; margin:6px 0 0;}
 
@@ -535,6 +544,7 @@
         <div class="countdown">
           <span class="countdown-num" id="daysLeft">—</span>
           <span class="countdown-label">dagen tot de wedstrijd</span>
+          <span class="countdown-date" data-racedate></span>
         </div>
       </header>
       <div class="card today" id="todayCard"></div>
@@ -548,7 +558,14 @@
     </section>
 
     <section class="tab" id="tab-schema" hidden>
-      <header class="page-head"><h1>Schema</h1></header>
+      <header class="page-head">
+        <h1>Schema</h1>
+        <div class="countdown">
+          <span class="countdown-num" data-days>—</span>
+          <span class="countdown-label">dagen tot de wedstrijd</span>
+          <span class="countdown-date" data-racedate></span>
+        </div>
+      </header>
       <div class="card">
         <div class="timeline-wrap"><div class="timeline" id="timeline"></div></div>
         <div class="legend-row"><span><b aria-hidden="true">✓</b>Gedaan</span><span><b class="adj" aria-hidden="true">–</b>Aangepast</span><span><span aria-hidden="true">⏸️ </span>Vrije dagen</span></div>
@@ -556,6 +573,7 @@
       <div class="card">
         <h2 id="weekTitle">Week —</h2>
         <div class="phase-tag" id="weekPhase"></div>
+        <div class="week-notes" id="weekNotes" hidden></div>
         <div id="sessions"></div>
         <div class="week-score-wrap">
           <div class="action-group" style="margin-left:0;">
@@ -577,6 +595,21 @@
         <div id="breaksList"></div>
         <button type="button" class="btn secondary full" id="addBreakBtn" style="margin-top:.75rem;">Periode toevoegen</button>
       </div>
+      <details class="accordion">
+        <summary><span class="session-title">Hoe past je schema zich aan?</span></summary>
+        <div class="acc-content why">
+          <ul>
+            <li><b>Wat je echt liep telt.</b> Je lange duurloop bouwt voort op je werkelijke afstanden, ook van extra lopen. Grote sprongen per training geven meer blessures. <a href="https://consensus.app/papers/details/w:2232269e-aa05-4cef-a210-10570472259c/?utm_source=claude_desktop" target="_blank" rel="noopener">Frandsen 2025</a></li>
+            <li><b>Alle sport telt als belasting:</b> minuten × zwaarte (fietsen en zwemmen tellen lichter, rustig wandelen niet). Is een week veel zwaarder dan gepland, dan neemt je schema gas terug. <a href="https://consensus.app/papers/details/w:441d07d2-96f5-40ee-b56d-11760c217738/?utm_source=claude_desktop" target="_blank" rel="noopener">Haddad 2017</a>, <a href="https://consensus.app/papers/details/w:366a9db2-92b6-4e01-bbf0-e5389b09f25c/?utm_source=claude_desktop" target="_blank" rel="noopener">Napier 2020</a></li>
+            <li><b>Fietsen en zwemmen helpen, maar vervangen lopen niet.</b> Na 45 minuten in een week mag één rustige loop vervallen. <a href="https://consensus.app/papers/details/w:7b9987d8-b7d6-4048-80e7-eec7274e35fc/?utm_source=claude_desktop" target="_blank" rel="noopener">Menges 2026</a>, <a href="https://consensus.app/papers/details/w:4a9ab897-175d-41d6-8035-e7cf5f85d274/?utm_source=claude_desktop" target="_blank" rel="noopener">Foster 1995</a></li>
+            <li><b>Na zwaar kracht- of sprintwerk</b> plant de app tempo en lange duurloop liever een dag later. <a href="https://consensus.app/papers/details/w:11e1ad27-4544-4143-974e-1d619999f48f/?utm_source=claude_desktop" target="_blank" rel="noopener">Silva 2022</a></li>
+            <li><b>Krachttraining loont</b> op termijn: je loopt er zuiniger door. <a href="https://consensus.app/papers/details/w:fbea9307-69b5-438d-b1be-1bacad20aef9/?utm_source=claude_desktop" target="_blank" rel="noopener">Llanos-Lagos 2024</a></li>
+            <li><b>Actief blijven tijdens een pauze</b> beperkt het verlies. <a href="https://consensus.app/papers/details/w:1151acb0-af0c-426c-b651-abee7c8493d5/?utm_source=claude_desktop" target="_blank" rel="noopener">Zheng 2022</a></li>
+            <li><b>Meer weekkilometers</b> maken je marathonvoorspelling scherper, na vier weken loggen. <a href="https://consensus.app/papers/details/w:fd801e6e-5c9b-4c72-9c2a-a2f6355513ac/?utm_source=claude_desktop" target="_blank" rel="noopener">Vickers 2016</a></li>
+          </ul>
+          <p>De studies geven de richting. De precieze grenzen (zoals 30% zwaarder) zijn vuistregels van deze app, en geen medisch advies. Een training zonder log rekent de app als gedaan zoals gepland.</p>
+        </div>
+      </details>
     </section>
 
     <section class="tab" id="tab-logboek" hidden>
@@ -673,6 +706,21 @@
       <label for="logSportName">Welke sport heb je gedaan?</label>
       <input type="text" id="logSportName" placeholder="Bv. tennis, Hyrox, wielrennen">
     </div>
+    <div id="sportExtraWrap" hidden>
+      <div class="field">
+        <label for="logSportType">Soort inspanning</label>
+        <select id="logSportType">
+          <option value="aerobic">Fietsen, zwemmen, roeien</option>
+          <option value="strength">Krachttraining</option>
+          <option value="impact">Tennis, voetbal, Hyrox</option>
+          <option value="light">Wandelen, yoga</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="logSportMinutes">Duur (minuten)</label>
+        <input type="number" id="logSportMinutes" min="1" max="1440" inputmode="numeric">
+      </div>
+    </div>
     <div id="distanceWrap" class="field">
       <label for="logDistance">Afstand (km)</label>
       <input type="number" step="0.1" id="logDistance" inputmode="decimal">
@@ -684,7 +732,7 @@
         <option value="pace">Gemiddeld tempo (bv. 5:00)</option>
       </select>
     </div>
-    <div class="field">
+    <div class="field" id="logTimeWrap">
       <label id="logTimeLabel" for="logTime">Tijd (mm:ss of u:mm:ss, optioneel)</label>
       <input type="text" id="logTime" placeholder="30:00" autocomplete="off">
     </div>
@@ -697,11 +745,11 @@
       <input type="date" id="logDate">
     </div>
     <fieldset>
-      <legend>Hoe voelde het?</legend>
+      <legend id="feelLegend">Hoe voelde het?</legend>
       <div class="feel-options">
-        <label><input type="radio" name="feel" value="easy"><span>Makkelijker dan verwacht</span></label>
-        <label><input type="radio" name="feel" value="right" checked><span>Zoals gepland</span></label>
-        <label><input type="radio" name="feel" value="hard"><span>Zwaarder dan verwacht</span></label>
+        <label><input type="radio" name="feel" value="easy"><span id="feelEasy">Makkelijker dan verwacht</span></label>
+        <label><input type="radio" name="feel" value="right" checked><span id="feelRight">Zoals gepland</span></label>
+        <label><input type="radio" name="feel" value="hard"><span id="feelHard">Zwaarder dan verwacht</span></label>
       </div>
     </fieldset>
     <div id="repeatWrap" class="field" hidden>
@@ -1153,6 +1201,9 @@ function getTargetZoneNum(s) {
 // ---------- PHYSIOLOGICAL ADAPTATION (CHRONOLOGICAL) ----------
 function orderIdx(idx) { return idx === 0 ? 99 : (typeof idx === 'string' ? 50 : idx); }
 
+// Een log met een datum in de toekomst (herhaalde sport) is een plan, nog geen training
+function isDone(log){ return !log.date || log.date <= isoDate(new Date()); }
+
 function getHistoricalLogsUpTo(limitW, limitIdx) {
     const logs = [];
     const limitO = limitIdx === -1 ? -1 : orderIdx(limitIdx);
@@ -1163,7 +1214,7 @@ function getHistoricalLogsUpTo(limitW, limitIdx) {
             const w = parseInt(match[1], 10);
             const idx = parseInt(match[2], 10);
             if (w < limitW || (w === limitW && orderIdx(idx) < limitO)) {
-                logs.push({ w, idx, type: 'core', log: state.logs[key], order: orderIdx(idx) });
+                if (isDone(state.logs[key])) logs.push({ w, idx, type: 'core', log: state.logs[key], order: orderIdx(idx) });
             }
         }
     }
@@ -1171,7 +1222,7 @@ function getHistoricalLogsUpTo(limitW, limitIdx) {
     for (const wStr in state.extras) {
         const w = parseInt(wStr, 10);
         if (w < limitW || (w === limitW && limitO > 50)) { 
-            state.extras[wStr].forEach(ext => {
+            state.extras[wStr].filter(isDone).forEach(ext => {
                 logs.push({ w, idx: 'extra', type: 'extra', log: ext, order: 50 });
             });
         }
@@ -1188,7 +1239,7 @@ function getHistoricalLogsUpTo(limitW, limitIdx) {
 // Past het volume aan op je laatste zes trainingen. Volgens plan lopen verhoogt niets.
 function getVFactorUpTo(limitW, limitIdx) {
     let v = 1.0;
-    getHistoricalLogsUpTo(limitW, limitIdx).slice(-6).forEach(item => {
+    getHistoricalLogsUpTo(limitW, limitIdx).filter(i => !i.log.isSport).slice(-6).forEach(item => {
         if (item.log.skipped) v -= 0.04;
         else if (item.log.feel === 'hard') v -= 0.03;
         else if (item.log.feel === 'easy') v += 0.015;
@@ -1202,7 +1253,7 @@ const FADE_BY_VOLUME = { low: 1.13, med: 1.11, high: 1.09, elite: 1.07 };
 function getExponentUpTo(limitW, limitIdx) {
     const target = state.targetDistance || 42.195;
     if (target <= 25) return 1.06;
-    let exp = FADE_BY_VOLUME[state.pastVolume] || 1.11;
+    let exp = FADE_BY_VOLUME[loggedVolume() || state.pastVolume] || 1.11;
     const longest = Math.max(0, ...getHistoricalLogsUpTo(limitW, limitIdx)
         .filter(i => !i.log.skipped && !i.log.isSport).map(i => i.log.distance || 0));
     if (longest >= target * 0.6) exp -= 0.01;
@@ -1213,7 +1264,7 @@ function getExponentUpTo(limitW, limitIdx) {
 // Kleine bijstelling van je verwachte tijd door hoe de laatste zes trainingen gingen (max. 2%)
 function getFormFactorUpTo(limitW, limitIdx) {
     let f = 1.0;
-    getHistoricalLogsUpTo(limitW, limitIdx).slice(-6).forEach(item => {
+    getHistoricalLogsUpTo(limitW, limitIdx).filter(i => !i.log.isSport).slice(-6).forEach(item => {
         if (item.log.skipped) f += 0.005;
         else if (item.log.feel === 'hard') f += 0.004;
         else if (item.log.feel === 'easy') f -= 0.003;
@@ -1323,14 +1374,19 @@ function calcPaces(limitW = Infinity, limitIdx = 999){
   const comeback = comebackFor(addDays(parseDate(state.startDate), (weekNum-1)*7));
   const ease = comeback ? comeback.pace : 1;
 
+  const loss = breakLoss();
+  const raceSec = currentRaceSec * (1 + loss); // verwachte eindtijd op de wedstrijddag, met pauzes
+
   return {
     vdot,
+    loss,
+    raceSec,
     eased: ease < 1,
     eliteRaceSec,
     currentRaceSec,
     easyLow: paceAt(vdot * ease, 0.70) + bioFeedbackOffset,
     easyHigh: paceAt(vdot * ease, 0.62) + bioFeedbackOffset,
-    racePace: currentRaceSec / target,
+    racePace: raceSec / target,
     thresholdPace: paceAt(vdot * ease * (1 + gain), 0.88),
     intervalPace: paceAt(vdot * ease * (1 + gain), 0.975),
     exponent: fade,
@@ -1345,7 +1401,126 @@ function planWeekCount(){
   return Math.max(1, Math.floor(daysBetween(parseDate(state.startDate), parseDate(state.raceDate)) / 7) + 1);
 }
 
+// ---------- BELASTING: WAT JE ECHT DEED ----------
+// Belasting = minuten × zwaarte (1-10), de "session-RPE"-methode (Foster e.a.)
+const RUN_RPE = { long:4, easy:3.5, quality:7 };
+const SPORT_RPE = { easy:3, right:5, hard:8 };
+const SPORT_TYPES = {
+  aerobic:  'Duursport zonder klappen (fietsen, zwemmen, roeien)',
+  strength: 'Krachttraining',
+  impact:   'Intensief met sprinten of springen (tennis, voetbal, Hyrox)',
+  light:    'Rustig (wandelen, yoga)'
+};
+const SPORT_HOURS = { '0':0, '1-3':2, '3-6':4.5, '>6':7 };
+function guessSportType(name){
+  const n = String(name || '').toLowerCase();
+  if(/fiets|wielren|spinn|zwem|roei|crosstrain|schaats|skeeler|cycl/.test(n)) return 'aerobic';
+  if(/kracht|gym|fitness|gewicht|crossfit/.test(n)) return 'strength';
+  if(/wandel|yoga|pilates|stretch|mobiliteit/.test(n)) return 'light';
+  return 'impact';
+}
+const sportTypeOf = log => log.sportType || guessSportType(log.sportName);
+const sportMinutes = log => log.timeSec ? log.timeSec/60 : 60;
+function sportLoad(log){
+  const rpe = SPORT_RPE[log.feel] || 5;
+  const type = sportTypeOf(log);
+  // Zonder klappen belast het je benen minder: telt voor 60%
+  // Wandelen en yoga zijn herstel: alleen als het zwaar voelde telt het mee
+  if(type === 'light' && log.feel !== 'hard') return 0;
+  return sportMinutes(log) * rpe * (type === 'aerobic' || type === 'light' ? 0.6 : 1);
+}
+function runLoad(distance, type, feel){
+  return (distance || 0) * 6.5 * ((RUN_RPE[type] || 3.5) + (feel === 'hard' ? 2 : feel === 'easy' ? -1 : 0));
+}
+
+// Alle gedane hardloopsessies en andere sporten van één schemaweek
+function weekLog(weekNum){
+  const runs = [], sports = [];
+  for(let idx=0; idx<7; idx++){
+    const log = state.logs[sessionKey(weekNum, idx)];
+    if(log && isDone(log)) runs.push({ log, idx, type: log.plan?.type || (idx === 0 ? 'long' : idx === 1 ? 'quality' : 'easy') });
+  }
+  ((state.extras && state.extras[weekNum]) || []).filter(isDone).forEach(log => {
+    if(log.isSport) sports.push(log); else runs.push({ log, idx: null, type: 'easy' });
+  });
+  const done = runs.filter(r => !r.log.skipped);
+  return {
+    runs, sports, done,
+    any: runs.length + sports.length > 0,
+    longLog: state.logs[sessionKey(weekNum, 0)] || null,
+    longest: Math.max(0, ...done.map(r => r.log.distance || 0)),
+    km: done.reduce((a,r) => a + (r.log.distance || 0), 0),
+    sportLoad: sports.reduce((a,l) => a + sportLoad(l), 0)
+  };
+}
+
+// Hoeveel zwaarder was een week dan gepland? Een training zonder log telt als gedaan zoals gepland,
+// en sport die je gewend bent telt niet als extra.
+function loadRatio(weeks, i){
+  const week = weeks[i], actual = weekLog(week.weekNum);
+  if(!actual.any) return 1;
+  const planned = week.sessions.reduce((a,x) => a + runLoad(x.km, x.type, 'right'), 0);
+  const ran = week.sessions.reduce((a,x) => {
+    const log = state.logs[sessionKey(week.weekNum, x.idx)];
+    if(!log || !isDone(log)) return a + runLoad(x.km, x.type, 'right');
+    return a + (log.skipped ? 0 : runLoad(log.distance, x.type, log.feel));
+  }, 0) + actual.runs.filter(r => r.idx === null && !r.log.skipped).reduce((a,r) => a + runLoad(r.log.distance, 'easy', r.log.feel), 0);
+  const earlier = weeks.slice(Math.max(0, i-3), i).map(w => weekLog(w.weekNum)).filter(w => w.any);
+  const usualSport = earlier.length
+    ? earlier.reduce((a,w) => a + w.sportLoad, 0) / earlier.length
+    : (SPORT_HOURS[state.otherSportHours] || 0) * 60 * 5;
+  const usual = planned + usualSport;
+  const total = ran + actual.sportLoad;
+  // Pas een piek als het ook echt iets is: meer dan een uur gemiddeld zware sport extra
+  return usual > 0 && total - usual > 300 ? total / usual : 1;
+}
+
+// Weekvolume uit je logboek, als je de laatste vier weken steeds minstens twee lopen logde
+function loggedVolume(){
+  if(!state.startDate) return null;
+  const past = Math.floor(daysBetween(parseDate(state.startDate), new Date()) / 7);
+  if(past < 4) return null;
+  let total = 0;
+  for(let w = past-3; w <= past; w++){
+    const log = weekLog(w);
+    if(log.done.length < 2) return null;
+    total += log.km;
+  }
+  const avg = total / 4;
+  return avg < 15 ? 'low' : avg < 30 ? 'med' : avg <= 50 ? 'high' : 'elite';
+}
+
+// Zware kracht- of intervalsport op deze dag (of gepland via herhalen)
+function sportsOn(date){
+  const iso = isoDate(date), found = [];
+  Object.values(state.extras || {}).forEach(list => list.forEach(l => { if(l.isSport && l.date === iso) found.push(l); }));
+  return found;
+}
+const isHeavySport = l => ['strength','impact'].includes(sportTypeOf(l)) && l.feel !== 'easy';
+
+// Bleef je tijdens een pauze actief (minstens twee keer per week lopen of duursport)?
+function keptFit(span){
+  const from = isoDate(span.from), to = isoDate(span.to);
+  const during = l => l.date && l.date >= from && l.date <= to && isDone(l) && !l.skipped;
+  const sessions = Object.values(state.logs || {}).filter(during).length
+    + Object.values(state.extras || {}).flat().filter(l => during(l) && (!l.isSport || (sportTypeOf(l) === 'aerobic' && sportMinutes(l) >= 30))).length;
+  return sessions >= 2 * (span.days / 7);
+}
+
 // ---------- VRIJE PERIODES ----------
+// Conditieverlies door langere pauzes vóór de wedstrijd (vuistregel van de app). Een pauze die al
+// voorbij is telt nog even lang door als hij duurde, tenzij je erna een nieuwe referentietijd had.
+function breakLoss(){
+  if(!state.raceDate) return 0;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const ref = bestReference();
+  const refDate = ref && ref.date ? parseDate(ref.date) : null;
+  const loss = breakSpans()
+    .filter(x => x.from <= parseDate(state.raceDate) && (x.to >= today || daysBetween(x.to, today) <= x.days) && !(refDate && refDate > x.to))
+    .reduce((sum, x) => sum + (x.days >= 28 ? 0.04 : x.days >= 14 ? 0.02 : 0) * (keptFit(x) ? 0.5 : 1), 0);
+  return Math.min(0.08, loss);
+}
+
 // Aaneengesloten vrije dagen; overlappende of aansluitende periodes tellen als één
 function breakSpans(){
   const list = (state.breaks || []).filter(b => b.from && b.to && b.from <= b.to)
@@ -1383,7 +1558,13 @@ function comebackFor(weekStart){
     if(!rule || x.to < parseDate(state.startDate)) return;
     const first = back >= weekStart && back <= weekEnd;
     const second = rule.easyWeeks > 1 && back >= addDays(weekStart, -7) && back < weekStart;
-    if(first || second) found = { ...rule, first, days: x.days };
+    if(!(first || second)) return;
+    // Bleef je actief, dan is er maar half zoveel verloren
+    const active = keptFit(x);
+    found = { ...rule, first, days: x.days, active,
+      longRun: active ? (1 + rule.longRun)/2 : rule.longRun,
+      pace: active ? (1 + rule.pace)/2 : rule.pace,
+      easyWeeks: active ? Math.max(0, rule.easyWeeks - 1) : rule.easyWeeks };
   });
   return found;
 }
@@ -1429,6 +1610,7 @@ function generatePlan(goal = activeGoal()){
   const weeks = [];
   let built = [startLR]; // lange duurlopen van eerdere weken (sinds de laatste pauze)
   let reached = startLR; // langste duurloop tot nu toe in het schema
+  let missed = 0; // lange duurlopen op rij die (grotendeels) niet gelopen zijn
   for(let i=0;i<totalWeeks;i++){
     const weekNum = i+1;
     const isRaceWeek = i === totalWeeks-1;
@@ -1454,6 +1636,11 @@ function generatePlan(goal = activeGoal()){
     // V-factor right before this week started determines layout
     let wStartVFactor = getVFactorUpTo(weekNum, -1);
 
+    // Was vorige week veel zwaarder dan gepland? Dan deze week gas terug
+    const ratio = i > 0 && addDays(weekStart, -7) <= new Date() ? loadRatio(weeks, i-1) : 1;
+    const spike = isRaceWeek || free === 0 || ratio <= 1.3 ? 0 : ratio <= 1.5 ? 1 : 2;
+    const notes = [];
+
     let lr;
     if(isRaceWeek){
       lr = target;
@@ -1466,13 +1653,35 @@ function generatePlan(goal = activeGoal()){
       lr = startLR + (peak-startLR)*progress;
       if(isCutback) lr *= 0.75;
       lr *= wStartVFactor;
+      // Heb je al laten zien dat je verder kunt dan gepland, dan is dat het nieuwe uitgangspunt
+      const shown = Math.max(0, ...weeks.slice(-4).map(w => {
+        const done = weekLog(w.weekNum).done.filter(r => r.log.feel !== 'hard');
+        const longest = Math.max(0, ...done.map(r => r.log.distance || 0));
+        return longest > w.lr ? longest : 0;
+      }));
+      if(!isCutback && free > 0 && !comeback && shown > lr){
+        lr = Math.min(shown, Math.max(peak, lr));
+        notes.push(`Je liep al ${km(shown)}, verder dan gepland. Je lange duurloop bouwt daarop voort.`);
+      }
       // Blessurepreventie: hooguit 10% (of 1,5 km) verder dan je langste van de vier weken ervoor
       const ref = Math.max(...built.slice(-4));
       // Voor een streeftijd die dat vraagt: 15% (of 2,5 km), met meer blessurerisico
-      lr = Math.min(lr, ref + (fast ? Math.max(2.5, ref*0.15) : Math.max(1.5, ref*0.1)));
+      const cap = ref + (fast ? Math.max(2.5, ref*0.15) : Math.max(1.5, ref*0.1));
+      if(lr > cap + 0.5 && weeks.slice(-4).some(w => { const a = weekLog(w.weekNum); return a.longLog && a.longest < w.lr - 1; }))
+        notes.push('Je lange duurloop was korter dan gepland, dus de opbouw gaat rustiger verder.');
+      lr = Math.min(lr, cap);
       lr = Math.floor(lr*2)/2;
       if(comeback && comeback.first) lr = Math.min(lr, built[0]);
-      if(!isCutback && free > 0){ built.push(lr); reached = Math.max(reached, lr); }
+      if(spike) lr = Math.min(lr, Math.floor(ref*2)/2);
+      // Voor de weken hierna telt wat je echt liep; zonder log gaan we uit van het plan
+      const actual = weekStart <= new Date() ? weekLog(weekNum) : null;
+      let base = lr;
+      if(actual && actual.longLog) base = Math.max(Math.min(target, 4), Math.min(actual.longest, absPeakLR));
+      else if(actual && actual.longest > lr) base = Math.min(actual.longest, absPeakLR);
+      missed = actual && actual.longLog && actual.longest < lr*0.5 ? missed + 1 : 0;
+      // Twee of meer op rij gemist: je uitgangspunt zakt mee, ook dat van eerder
+      if(missed >= 2) built = built.map(v => Math.max(Math.min(target, 4), v*0.85));
+      if(free > 0 && base > 0 && (!isCutback || base > lr)){ built.push(base); reached = Math.max(reached, base); }
     }
     
     if(!isRaceWeek){
@@ -1491,6 +1700,7 @@ function generatePlan(goal = activeGoal()){
     let runDays = Math.max(minD, Math.min(maxD, Math.round(baseDays)));
     if(push && !isCutback && !isTaper && goal.settings.extraDays) runDays = Math.max(runDays, Math.min(6, runDays + goal.settings.extraDays));
     const harder = push && !isTaper && !isCutback && goal.settings.extraDays > 0;
+    if(spike) runDays = Math.max(1, Math.min(runDays, minD));
     // Bij vrije dagen minder trainingen, met genoeg rust ertussen
     if(free < 7) runDays = free === 0 ? 0 : Math.min(runDays, Math.max(1, free - Math.floor(free/3)));
     if(free === 0 && !isRaceWeek) lr = 0;
@@ -1526,8 +1736,10 @@ function generatePlan(goal = activeGoal()){
         qMeta = {kind:'interval', reps, hardMin:3, restMin:2};
       }
       
-      if (runDays >= 2 && comeback && comeback.easyWeeks) {
-          sessions.push({idx:1, type:'easy', label:'Rustige duurloop', detail:'Weer opbouwen na je pauze: nog geen tempo of interval', km: Math.max(3, Math.round(lr*0.28)), meta:{kind:'easy'}});
+      const skipQuality = comeback && comeback.easyWeeks ? 'Weer opbouwen na je pauze: nog geen tempo of interval'
+        : spike === 2 ? 'Je belasting was erg hoog: deze week geen tempo of interval' : null;
+      if (runDays >= 2 && skipQuality) {
+          sessions.push({idx:1, type:'easy', label:'Rustige duurloop', detail:skipQuality, km: Math.max(3, Math.round(lr*0.28)), meta:{kind:'easy'}});
       } else if (runDays >= 2) {
           const sV = getVFactorUpTo(weekNum, 1);
           let qKm = Math.max(4, Math.round((lr*0.35 + 1)*sV));
@@ -1569,7 +1781,28 @@ function generatePlan(goal = activeGoal()){
       sessions.push({idx, ...(log.plan || {type:'easy', label:'Eerder gelogde training', detail:'Staat niet meer in het huidige schema', km: log.distance || 0, meta:{kind:'easy'}})});
     }
 
-    weeks.push({weekNum, weekStart, isRaceWeek, isTaper, isCutback, runDays, lr, sessions, away: 7 - free, comeback: !!comeback});
+    if(spike){
+      // Korter lopen tot de belasting weer normaal is (de lange duurloop groeit niet)
+      sessions.forEach(x => {
+        if(x.idx !== 0 && x.type !== 'quality' && !state.logs[sessionKey(weekNum, x.idx)]) x.km = Math.max(3, Math.round(x.km * 0.85));
+      });
+      notes.push(`Vorige week was je totale belasting ${Math.round((ratio-1)*100)}% hoger dan gepland. Daarom ${spike === 2 ? 'geen tempo of interval en kortere lopen' : 'kortere lopen en geen langere duurloop'}.`);
+    }
+    if(!isRaceWeek && !comeback && Math.abs(wStartVFactor - 1) >= 0.03)
+      notes.push(wStartVFactor < 1 ? 'Je laatste trainingen waren zwaar of overgeslagen, dus het volume is iets lager.'
+                                   : 'Je laatste trainingen gingen makkelijk, dus het volume is iets hoger.');
+    if(comeback && comeback.active) notes.push('Je bleef actief tijdens je pauze, dus je bouwt sneller weer op.');
+
+    // Al duursport gedaan deze week? Dan mag de laatste rustige loop vervallen
+    const cross = weekStart <= new Date()
+      ? weekLog(weekNum).sports.filter(l => sportTypeOf(l) === 'aerobic').reduce((a,l) => a + sportMinutes(l), 0) : 0;
+    const spare = [...sessions].reverse().find(x => x.type === 'easy' && !state.logs[sessionKey(weekNum, x.idx)]);
+    if(cross >= 45 && spare && sessions.length >= 3){
+      spare.detail = 'Optioneel: je deed deze week al duursport';
+      notes.push(`Je deed al ${Math.round(cross)} minuten duursport zonder klappen: je ${spare.label.toLowerCase()} mag vervallen.`);
+    }
+
+    weeks.push({weekNum, weekStart, isRaceWeek, isTaper, isCutback, runDays, lr, sessions, away: 7 - free, comeback: !!comeback, notes});
   }
   return weeks;
 }
@@ -1636,6 +1869,14 @@ function computeDayPlan(week){
   unassigned.sort((a,b)=>estimateMinutes(b)-estimateMinutes(a));
   const trainable = days.filter(d=>d.status!=='unavailable' && (raceDay == null || d.idx < raceDay));
   
+  // Andere sport van die dag, en zwaar spierwerk de dag ervoor
+  days.forEach(d => {
+    const today = sportsOn(d.date);
+    d.sport = today.filter(l => sportTypeOf(l) !== 'light').reduce((a,l) => a + sportMinutes(l), 0);
+    d.tired = today.some(isHeavySport) || sportsOn(addDays(d.date, -1)).some(isHeavySport);
+  });
+  let moved = false;
+
   let hardIdx = null; 
 
   unassigned.forEach(s=>{
@@ -1645,9 +1886,14 @@ function computeDayPlan(week){
     
     const ideal = idealMapping[s.idx] !== undefined ? idealMapping[s.idx] : 0;
 
+    // Tempo en lange duurloop liever niet op of direct na zwaar kracht- of sprintwerk
+    const demanding = s.type === 'quality' || s.type === 'long';
+    if(demanding && candidates.some(d => d.tired)) moved = true;
+
     candidates.sort((a,b)=>{
-      const loadA = a.status==='other_sport' ? (a.duration||30) : 0;
-      const loadB = b.status==='other_sport' ? (b.duration||30) : 0;
+      if(demanding && a.tired !== b.tired) return a.tired ? 1 : -1;
+      const loadA = a.status==='other_sport' ? (a.duration||30) : a.sport;
+      const loadB = b.status==='other_sport' ? (b.duration||30) : b.sport;
       if(loadA!==loadB) return loadA-loadB;
       
       const fitA = (a.status==='available' && a.duration) ? (a.duration>=need?0:1) : 0;
@@ -1694,7 +1940,7 @@ function computeDayPlan(week){
     const forced = days.find(d=>d.status==='unavailable');
     if(forced){ restIdx = forced.idx; restReason = 'je kunt die dag toch al niet trainen'; }
   }
-  return {days, assignment, restIdx, restReason};
+  return {days, assignment, restIdx, restReason, moved};
 }
 
 function dayLabel(date, opts){
@@ -1759,17 +2005,15 @@ function assessGoal(goalSec, injured){
   // Vrije dagen kosten trainingsweken; na een lange pauze moet je ook conditie inhalen
   let awayDays = 0;
   for(let d = new Date(from); d < parseDate(state.raceDate); d = addDays(d, 1)) if(breakOn(d)) awayDays++;
-  const loss = breakSpans().filter(x => x.to >= today && x.from <= parseDate(state.raceDate))
-    .reduce((sum, x) => sum + (x.days >= 28 ? 0.04 : x.days >= 14 ? 0.02 : 0), 0);
   const possible = Math.min(lv.cap, lv.rate * Math.max(0, weeks - awayDays/7 - 1));
-  const needed = (p.currentRaceSec - goalSec) / p.currentRaceSec;
+  const loss = p.loss;
+  const needed = (p.raceSec - goalSec) / p.raceSec; // het verlies door pauzes zit al in raceSec
 
   // Aangepast schema gaat in deze week als die net begint, anders volgende week
   const cur = currentWeekNum();
   const fromWeek = daysBetween(addDays(start, (cur-1)*7), today) <= 0 ? cur : Math.min(planWeekCount(), cur + 1);
 
-  const gap = needed + loss;
-  const verdict = gap <= 0 ? 'ruim' : gap <= possible ? 'haalbaar' : gap <= possible*1.35 + .005 ? 'ambitieus' : gap <= possible*1.8 + .01 ? 'zwaar' : 'onrealistisch';
+  const verdict = needed <= 0 ? 'ruim' : needed <= possible ? 'haalbaar' : needed <= possible*1.35 + .005 ? 'ambitieus' : needed <= possible*1.8 + .01 ? 'zwaar' : 'onrealistisch';
 
   const proposedPlan = generatePlan(null);
   const proposed = planStats(proposedPlan, fromWeek);
@@ -1789,7 +2033,7 @@ function assessGoal(goalSec, injured){
 
   return {
     paces: p, weeks, needed, possible, loss, awayDays, verdict, goal, proposed, target, shortLongRun, wanted, longest,
-    realisticSec: Math.ceil(p.currentRaceSec * (1 - (possible - loss)) / 30) * 30,
+    realisticSec: Math.ceil(p.raceSec * (1 - possible) / 30) * 30,
     riskProposed: injuryRisk(proposed, 'haalbaar', injured),
     riskTarget: injuryRisk(target, verdict, injured)
   };
@@ -1853,10 +2097,10 @@ function renderGoalResult(){
   box.innerHTML = `
     <p><span class="score-badge ${v.cls}">${v.label}</span></p>
     <p>${v.text}</p>
-    <p>Verwacht nu: <strong>${secToTime(a.paces.currentRaceSec)}</strong>. ${a.needed > 0
+    <p>Verwachte eindtijd: <strong>${secToTime(a.paces.raceSec)}</strong>. ${a.needed > 0
       ? `Je moet <strong>${pct(a.needed)}</strong> sneller worden in ${a.weeks} ${a.weeks===1?'week':'weken'}; voor jouw niveau is tot ongeveer ${pct(a.possible)} gebruikelijk.`
       : 'Je hoeft niet sneller te worden om dit te halen.'}</p>
-    ${a.awayDays ? `<p>Je ${a.awayDays} vrije ${a.awayDays===1?'dag is':'dagen zijn'} meegerekend${a.loss ? `, plus ongeveer ${pct(a.loss)} conditieverlies dat je eerst moet inhalen` : ''}.</p>` : ''}
+    ${a.awayDays ? `<p>Je ${a.awayDays} vrije ${a.awayDays===1?'dag is':'dagen zijn'} meegerekend${a.loss ? `, en ongeveer ${pct(a.loss)} conditieverlies zit in je verwachte tijd` : ''}.</p>` : ''}
     ${a.shortLongRun ? `<p class="extra-warn">Je langste duurloop komt op ${km(a.longest)}. Voor deze afstand is minstens ${a.wanted} km aan te raden. Meer weken voorbereiding helpt het meest.</p>` : ''}
     ${a.verdict === 'onrealistisch' || a.verdict === 'zwaar' ? `<button type="button" class="btn secondary small" id="goalRealisticBtn">Vul een realistischer doel in: ${secToTime(a.realisticSec)}</button>` : ''}
     ${changes.length ? `<h3 class="subhead">Als je voor je streeftijd gaat</h3><ul>${changes.map(c=>`<li>${c}</li>`).join('')}</ul>` : ''}
@@ -1908,7 +2152,7 @@ function renderGoalCard(){
     const v = VERDICTS[a.verdict];
     card.innerHTML = `<h2>Streeftijd</h2>
       <div class="goal-time">${secToTime(g.timeSec)} <span class="score-badge ${v.cls}">${v.label}</span></div>
-      <p>${g.mode === 'goal' ? `Je schema is hierop gericht vanaf week ${g.fromWeek}.` : 'Je volgt het voorgestelde schema.'} Verwacht nu: ${secToTime(a.paces.currentRaceSec)}.</p>
+      <p>${g.mode === 'goal' ? `Je schema is hierop gericht vanaf week ${g.fromWeek}.` : 'Je volgt het voorgestelde schema.'} Verwachte eindtijd: ${secToTime(a.paces.raceSec)}.</p>
       ${a.shortLongRun ? '<p>Let op: je lange duurloop komt nog niet ver genoeg voor deze afstand.</p>' : ''}
       <button type="button" class="btn secondary full">Bekijk of wijzig</button>`;
   }
@@ -1982,6 +2226,7 @@ function renderBreakPreview(){
     return {
       sessions: build.reduce((a,w)=>a + w.sessions.length, 0),
       longRun: Math.max(0, ...build.map(w => w.lr)),
+      time: calcPaces()?.raceSec,
       verdict: goal && calcPaces() ? assessGoal(goal.timeSec, !!state.injured).verdict : null
     };
   };
@@ -2000,6 +2245,8 @@ function renderBreakPreview(){
     if(rule) lines.push(`Daarna bouwen we rustig op: eerst ${Math.round(rule.longRun*100)}% van je laatste lange duurloop${rule.easyWeeks ? `, ${rule.easyWeeks===1?'een week':'twee weken'} zonder tempo of interval` : ''} en rustigere tempo’s.`);
     else lines.push('Bij minder dan een week vrij verlies je nauwelijks conditie; het schema loopt daarna gewoon door.');
     if(daysBetween(parseDate(b.to), parseDate(state.raceDate)) <= 21) lines.push('Let op: dit valt vlak voor je wedstrijd.');
+    if(before.time && after.time && after.time - before.time >= 30)
+      lines.push(`Je verwachte eindtijd gaat van ${secToTime(before.time)} naar ${secToTime(after.time)}.`);
     if(before.verdict && after.verdict && before.verdict !== after.verdict)
       lines.push(`Je streeftijd ${secToTime(goal.timeSec)} gaat van “${VERDICTS[before.verdict].label}” naar “${VERDICTS[after.verdict].label}”.`);
   }
@@ -2151,11 +2398,20 @@ function openLogModal(week, session, sport=false) {
 
   $('sportNameWrap').hidden = !isSport;
   $('distanceWrap').hidden = isSport;
+  $('sportExtraWrap').hidden = !isSport;
+  $('logTimeWrap').hidden = isSport;
+  $('logSportType').value = log.sportName ? sportTypeOf(log) : 'impact';
+  $('logSportType').dataset.chosen = log.sportType ? '1' : '';
+  $('logSportMinutes').value = Math.round(sportMinutes(log));
+  $('feelLegend').textContent = isSport ? 'Hoe zwaar was het?' : 'Hoe voelde het?';
+  $('feelEasy').textContent = isSport ? 'Licht' : 'Makkelijker dan verwacht';
+  $('feelRight').textContent = isSport ? 'Gemiddeld' : 'Zoals gepland';
+  $('feelHard').textContent = isSport ? 'Zwaar' : 'Zwaarder dan verwacht';
   $('logInputTypeWrap').hidden = isSport;
   $('logSportName').value = log.sportName || '';
   $('logDistance').value = log.distance || (session && session.km) || '';
   $('logInputType').value = 'time';
-  $('logTimeLabel').textContent = isSport ? 'Totale duur (mm:ss of u:mm:ss, optioneel)' : 'Tijd (mm:ss of u:mm:ss, optioneel)';
+  $('logTimeLabel').textContent = 'Tijd (mm:ss of u:mm:ss, optioneel)';
   $('logTime').placeholder = '30:00';
   $('logTime').value = log.timeSec ? secToTime(log.timeSec) : '';
   $('logHr').value = log.hr || '';
@@ -2203,11 +2459,14 @@ function saveLog(){
   const hrRaw = $('logHr').value.trim();
   const hr = hrRaw ? parseInt(hrRaw, 10) : null;
   const dateStr = $('logDate').value;
-  const timeRaw = $('logTime').value.trim();
+  const timeRaw = isSport ? '' : $('logTime').value.trim();
   const parsedSec = parseTimeToSec(timeRaw);
+  const minutes = isSport ? parseFloat($('logSportMinutes').value) : null;
+  const sportType = isSport ? $('logSportType').value : null;
   const sportName = isSport ? $('logSportName').value.trim() : null;
 
   if(isSport && !sportName) fieldError($('logSportName'), 'Vul in welke sport je hebt gedaan.');
+  if(isSport && !(minutes > 0 && minutes <= 1440)) fieldError($('logSportMinutes'), 'Vul in hoeveel minuten je bezig was.');
   if(!isSport && !(distance > 0)) fieldError($('logDistance'), 'Vul de afstand in kilometers in.');
   if(timeRaw && !parsedSec) fieldError($('logTime'), 'Gebruik mm:ss of u:mm:ss, bijvoorbeeld 45:00.');
   if(hrRaw && !(hr >= 40 && hr <= 230)) fieldError($('logHr'), 'Vul een hartslag tussen 40 en 230 in.');
@@ -2217,7 +2476,7 @@ function saveLog(){
 
   const feel = document.querySelector('input[name="feel"]:checked').value;
   const isPace = !isSport && $('logInputType').value === 'pace';
-  const timeSec = parsedSec ? (isPace ? parsedSec * distance : parsedSec) : null;
+  const timeSec = isSport ? Math.round(minutes*60) : parsedSec ? (isPace ? parsedSec * distance : parsedSec) : null;
 
   const isEditing = session != null && session.logData != null;
   const editSeries = $('logEditSeries').checked && !$('editSeriesWrap').hidden;
@@ -2252,6 +2511,7 @@ function saveLog(){
               id: oldLog.id,
               isSport,
               sportName,
+              sportType,
               distance,
               timeSec,
               feel,
@@ -2266,6 +2526,7 @@ function saveLog(){
                   state.extras[w].forEach(ext => {
                       if (ext.seriesId === oldLog.seriesId && ext.id !== oldLog.id) {
                           ext.sportName = sportName;
+                          ext.sportType = sportType;
                           ext.distance = distance;
                           ext.timeSec = timeSec;
                           ext.feel = feel;
@@ -2311,6 +2572,7 @@ function saveLog(){
                   id: Date.now() + Math.random(), 
                   isSport, 
                   sportName, 
+                  sportType,
                   distance, 
                   timeSec, 
                   feel, 
@@ -2433,6 +2695,9 @@ function render(){
   if(!state) return;
   const today = new Date(); today.setHours(0,0,0,0);
   $('daysLeft').textContent = Math.max(0, daysBetween(today, parseDate(state.raceDate)));
+  document.querySelectorAll('[data-days]').forEach(el => el.textContent = $('daysLeft').textContent);
+  document.querySelectorAll('[data-racedate]').forEach(el => el.textContent =
+    parseDate(state.raceDate).toLocaleDateString('nl-NL', {day:'numeric', month:'long', year:'numeric'}));
   $('todayDate').textContent = dayLabel(today, {weekday:'long', day:'numeric', month:'long'});
   $('welcomeMsg').textContent = currentUsername === 'Standaard' ? '' : `Hoi ${currentUsername}`;
 
@@ -2567,7 +2832,7 @@ function renderWeekPanel(){
     all.push({
       idx: 'extra-'+i, type: 'extra',
       label: ext.isSport ? ext.sportName : 'Extra training',
-      detail: ext.isSport ? 'Andere intensieve sport' : 'Buiten het basisschema gelopen',
+      detail: ext.isSport ? SPORT_TYPES[sportTypeOf(ext)] : 'Buiten het basisschema gelopen',
       km: ext.distance, meta: {kind:'recovery'},
       isExtra: true, isSport: ext.isSport || false, logData: ext, extIndex: i
     });
@@ -2589,11 +2854,11 @@ function renderWeekPanel(){
     const key = isExtra ? null : sessionKey(w.weekNum, s.idx);
     const log = isExtra ? s.logData : state.logs[key];
 
-    if(log && !log.skipped && log.distance && !isSport) {
+    if(log && !log.skipped && log.distance && !isSport && isDone(log)) {
       if(isExtra) extraDoneKm += log.distance; else totalDoneKm += log.distance;
     }
     let details = null;
-    if(log && !log.skipped && !isSport) {
+    if(log && !log.skipped && !isSport && isDone(log)) {
       details = calcSessionScoreDetails(log, isExtra ? null : s.km, getTargetZoneNum(s));
       totalScore += details.score; scoreCount++;
     } else if (log && log.skipped) skips++;
@@ -2604,6 +2869,11 @@ function renderWeekPanel(){
       status = `<div class="session-status skipped">Overgeslagen</div>`;
       actions = `<button type="button" class="btn secondary log-btn">Alsnog loggen</button>
                  <button type="button" class="btn plain reset-btn">Toch niet overslaan</button>`;
+    } else if(log && !isDone(log)){
+      when = `Gepland: ${dayLabel(parseDate(log.date), short)}`;
+      status = `<div class="session-status">Staat gepland${log.timeSec ? ' · ' + secToTime(log.timeSec) : ''}</div>`;
+      actions = `<button type="button" class="btn secondary log-btn">Bewerk</button>
+                 <button type="button" class="btn plain quiet reset-btn">Verwijder</button>`;
     } else if(log){
       if(log.date) when = `<span class="done">✓ ${dayLabel(parseDate(log.date), short)}</span>`;
       status = `<div><div class="session-status done">${logSummary(log, isSport)}</div>
@@ -2646,6 +2916,11 @@ function renderWeekPanel(){
     };
     wrap.appendChild(row);
   });
+  const notes = [...(w.notes || [])];
+  if(dayPlan.moved) notes.push('Tempo en lange duurloop staan waar mogelijk niet op of direct na je zware sportdagen.');
+  $('weekNotes').hidden = !notes.length;
+  $('weekNotes').innerHTML = notes.length ? `<strong>Aangepast aan je logs</strong><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>` : '';
+
   if(!all.length) wrap.innerHTML = '<div class="empty-state">Geen trainingen in deze periode. Ga je toch lopen? Log het als extra training.</div>';
 
   const done = totalDoneKm + extraDoneKm;
@@ -2690,13 +2965,16 @@ function renderPaces(){
   if (off < -0.5) extra = `<p><strong>Aangepast op je hartslag:</strong> je duurlooptempo is ${Math.abs(Math.round(off))} s/km sneller, omdat je hartslag bij rustige lopen onder de streefzone lag.</p>`;
   else if (off > 0.5) extra = `<p><strong>Aangepast op je hartslag:</strong> je duurlooptempo is ${Math.round(off)} s/km langzamer, omdat je hartslag bij rustige lopen boven de streefzone lag.</p>`;
   else if (state.races && state.races.some(r => r.hr)) extra = `<p>Je hartslag past goed bij je berekende tempo's.</p>`;
+  if((state.targetDistance || 42.195) > 25 && loggedVolume()) extra += `<p>Je weekkilometers van de laatste vier weken tellen mee in deze voorspelling.</p>`;
+  const lossText = p.loss ? `Je vrije periode maakt je naar schatting ${secToTime(p.raceSec - p.currentRaceSec)} langzamer. Voeg na je pauze een nieuwe referentietijd toe.` : '';
+  if(lossText) extra += `<p>${lossText}</p>`;
   if(p.usingLogs) extra += `<p>Je hebt nog geen referentietijden, dus dit is een ruwe schatting op basis van je gelogde trainingen.</p>`;
   pred.innerHTML = `<p>${explanation}</p>${extra}`;
 
   const dist = state.targetDistance + ' km';
-  const card = (label, title, tip, val) => `<div><div class="label"><span>${label}</span>${infoBtn(title, tip)}</div><strong>${secToTime(val)}</strong></div>`;
+  const card = (label, title, tip, val, note='') => `<div><div class="label"><span>${label}</span>${infoBtn(title, tip)}</div><strong>${secToTime(val)}</strong>${note ? `<small>${note}</small>` : ''}</div>`;
   topWrap.innerHTML =
-    card(`Verwachte eindtijd (${dist})`, 'Verwachte eindtijd', `Je verwachte eindtijd op de ${dist}.\n\nBerekend uit je beste recente referentietijd, licht bijgesteld op hoe je laatste trainingen voelden. Het blijft een schatting.`, p.currentRaceSec) +
+    card(`Verwachte eindtijd (${dist})`, 'Verwachte eindtijd', `Je verwachte eindtijd op de ${dist}.\n\nBerekend uit je beste recente referentietijd, licht bijgesteld op hoe je laatste trainingen voelden. Het blijft een schatting.${lossText ? '\n\n' + lossText : ''}`, p.raceSec, p.loss ? `+${secToTime(p.raceSec - p.currentRaceSec)} door je vrije periode` : '') +
     card('Bij topvorm', 'Bij topvorm', `Wat je huidige snelheid op de ${dist} waard is als je duurvermogen helemaal op orde is.`, p.eliteRaceSec);
 }
 
@@ -2777,7 +3055,7 @@ function renderHistory(){
       if(log) rows.push({date:log.date, label:s.label, planned:s.km, log, sessionDef:s, isExtra:false, isSport:false});
     });
     ((state.extras && state.extras[w.weekNum]) || []).forEach(ext => {
-      rows.push({date:ext.date, label:ext.isSport ? ext.sportName : 'Extra training', planned:ext.distance, log:ext, sessionDef:null, isExtra:true, isSport:ext.isSport});
+      if(isDone(ext)) rows.push({date:ext.date, label:ext.isSport ? ext.sportName : 'Extra training', planned:ext.distance, log:ext, sessionDef:null, isExtra:true, isSport:ext.isSport});
     });
   });
   rows.sort((a,b)=> new Date(b.date)-new Date(a.date));
@@ -2796,8 +3074,9 @@ function renderHistory(){
       const d = r.isExtra ? calcSessionScoreDetails(r.log, null, 2) : calcSessionScoreDetails(r.log, r.planned, getTargetZoneNum(r.sessionDef));
       score = `<div class="score-line"><span class="score-badge ${getScoreColorClass(d.score)}">Cijfer ${d.score.toFixed(1)}</span>${infoBtn('Opbouw van je cijfer', d.text)}</div>`;
     }
+    const sportText = {easy:'Licht', right:'Gemiddeld', hard:'Zwaar'};
     const meta = r.log.skipped ? 'Overgeslagen'
-      : [logSummary(r.log, r.isSport), feelText[r.log.feel]].filter(Boolean).join(' · ');
+      : [logSummary(r.log, r.isSport), (r.isSport ? sportText : feelText)[r.log.feel]].filter(Boolean).join(' · ');
     const planned = (!r.isExtra && r.planned) ? `Gepland ${km(r.planned)}` : '';
     return `<li>
       <div class="log-head"><span>${esc(r.label)}</span><span>${r.date ? fmtDate(r.date) : ''}</span></div>
@@ -3028,6 +3307,10 @@ function setupEventListeners() {
     $('logTime').placeholder = isPace ? '5:00' : '30:00';
   };
   $('logRepeat').onchange = e => { $('repeatUntilWrap').hidden = !e.target.checked; };
+
+  // Kies de soort alvast op basis van de naam, tot je zelf kiest
+  $('logSportName').addEventListener('input', ()=>{ if(!$('logSportType').dataset.chosen) $('logSportType').value = guessSportType($('logSportName').value); });
+  $('logSportType').addEventListener('change', ()=>{ $('logSportType').dataset.chosen = '1'; });
 
   $('addBreakBtn').onclick = ()=>openBreakSheet(null);
   $('breakForm').addEventListener('submit', e=>{ e.preventDefault(); saveBreak(); });

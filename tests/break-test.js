@@ -3,13 +3,17 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const URL = require('url').pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+// Via een lokale webserver: vanaf file:// bewaart Chromium de opslag niet betrouwbaar na herladen
+const server = require('http').createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(fs.readFileSync(path.join(__dirname, '..', 'index.html'))); });
+let URL;
 const OUT = path.join(__dirname, 'screenshots');
 fs.mkdirSync(OUT, { recursive: true });
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 (async () => {
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  URL = `http://127.0.0.1:${server.address().port}/`;
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'nl-NL', timezoneId: 'Europe/Amsterdam' });
   // zonder 'breaks', zoals gegevens van vóór deze versie
@@ -33,11 +37,13 @@ const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   ok(/wedstrijd/.test(await p.textContent('#breakToError')), 'periode over de wedstrijd geweigerd');
   await p.fill('#breakTo', iso(30)); await p.fill('#breakNote', 'Vakantie');
   const preview = await p.textContent('#breakPreview');
-  ok(/21 dagen vrij/.test(preview) && /vervallen/.test(preview) && /75%/.test(preview), 'gevolgen vooraf zichtbaar');
+  ok(/21 dagen vrij/.test(preview) && /vervallen/.test(preview) && /75%/.test(preview) && /verwachte eindtijd gaat van/.test(preview), 'gevolgen vooraf zichtbaar, ook de eindtijd');
+  ok(await p.locator('#tab-schema [data-days]').textContent() === '112' && /20\d\d/.test(await p.locator('#tab-schema [data-racedate]').textContent()), 'schema toont dagen en wedstrijddatum');
   ok(await p.evaluate(() => (state.breaks || []).length) === 0, 'voorbeeld slaat niets op');
   await shot('10-periode'); await axe('periodevenster');
   ok(await save(), 'venster sluit na opslaan');
   ok(await p.evaluate(() => state.breaks.length) === 1 && /Vakantie/.test(await p.textContent('#breaksList')), 'periode staat in de lijst');
+  ok(/door je vrije periode/.test(await p.textContent('#topPredictionWrap')), 'eindtijd noemt de vrije periode');
   ok(await p.locator('#timeline .post.away').count() >= 2, 'vrije weken zichtbaar in de route');
   await p.locator('#timeline .post.away').first().click();
   ok(/Vrije periode/.test(await p.textContent('#weekPhase')) && /Geen trainingen/.test(await p.textContent('#sessions')), 'vrije week zonder trainingen');
@@ -61,4 +67,5 @@ const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   await p.click('#addBreakBtn'); await shot('13-periode-donker'); await axe('periodevenster donker');
   ok(!errors.length, 'geen JavaScript-fouten ' + errors.join('; '));
   await b.close();
+  server.close();
 })();

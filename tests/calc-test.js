@@ -6,7 +6,7 @@ const part = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
 const src = 'const DAY=86400000; let state;'
   + part('function defaultUserState', '// ---------- THEME & COLOR LOGIC')
   + part('function parseDate', 'const svg =')
-  + 'const $=()=>null;'
+  + 'const $=()=>null; const km=n=>n+" km";'
   + part('// ---------- UTILS ----------', '// ---------- DAGVOORKEUREN ----------')
     .replace(/function renderGoalResult[\s\S]*$/, '')
   + 'return {set:s=>(state=Object.assign(defaultUserState(),s)),calcPaces,generatePlan,computeDayPlan,assessGoal,readGoalTime,secToTime,secToPace,addDays,parseDate,isoDate};';
@@ -113,3 +113,51 @@ ok(planned()[2].sessions.some(s => s.idx === 0), 'al gelogde training in een vri
 set({ longestRun: 16 }); const free0 = f.assessGoal(f.calcPaces().currentRaceSec * 0.97, false);
 set({ longestRun: 16, breaks: [period(30, 60)] }); const free1 = f.assessGoal(f.calcPaces().currentRaceSec * 0.97, false);
 ok(free1.possible < free0.possible && free1.loss === 0.04 && free1.verdict !== 'haalbaar', `streeftijd houdt rekening met de pauze (${free0.verdict} → ${free1.verdict})`);
+
+// aanpassen aan wat je echt deed
+const ago = n => f.isoDate(f.addDays(today, -n));
+const past = over => set({ startDate: ago(21), raceDate: day(90), longestRun: 14, ...over });   // vandaag begint week 4
+const run = (km, d, feel = 'right') => ({ distance: km, feel, date: ago(d) });
+const sport = (sportName, minutes, d, feel = 'right') => ({ isSport: true, sportName, timeSec: minutes * 60, feel, date: ago(d) });
+const week4 = () => f.generatePlan()[3];
+const total = w => w.sessions.reduce((a, s) => a + s.km, 0);
+past({}); const plain = week4(), plain6 = f.generatePlan()[5];
+past({ extras: { 3: [run(22, 3)] } });
+ok(f.generatePlan()[5].lr > plain6.lr && f.generatePlan()[4].notes.some(n => /verder dan gepland/.test(n)), `verder gelopen dan gepland telt mee (${plain6.lr} → ${f.generatePlan()[5].lr} km)`);
+past({ extras: { 1: [run(9, 19)], 2: [run(9, 12)], 3: [run(9, 5)] }, logs: { 'w1-0': run(7, 20), 'w2-0': run(7, 13), 'w3-0': run(7, 6) } });
+ok(f.generatePlan()[5].lr < plain6.lr && f.generatePlan().slice(3, 6).some(w => w.notes.some(n => /korter dan gepland/.test(n))), `korter gelopen remt de opbouw (${plain6.lr} → ${f.generatePlan()[5].lr} km)`);
+past({ extras: { 3: [sport('Hyrox', 120, 5, 'hard'), sport('Voetbal', 120, 3, 'hard')] } });
+let w4 = week4();
+ok(total(w4) < total(plain) && w4.lr <= plain.lr && !w4.sessions.some(s => s.type === 'quality'), `zware sportweek: minder lopen en geen tempo (${total(plain)} → ${total(w4)} km)`);
+ok(w4.notes.some(n => /hoger dan gepland/.test(n)), 'uitleg waarom het schema is aangepast');
+past({ extras: { 1: [sport('Tennis', 90, 19)], 2: [sport('Tennis', 90, 12)], 3: [sport('Tennis', 90, 5)] } });
+ok(total(week4()) === total(plain), 'sport die je gewend bent verlaagt niets');
+past({ extras: { 3: Array(6).fill(sport('Wandelen', 30, 4, 'easy')) } });
+ok(total(week4()) === total(plain), 'rustig wandelen verandert het loopvolume niet');
+past({ extras: { 4: [sport('Hyrox', 240, -3, 'hard')], 5: [sport('Hyrox', 240, -10, 'hard')] } });
+ok(total(week4()) === total(plain) && total(f.generatePlan()[5]) === total(plain6), 'geplande sport in de toekomst telt nog niet');
+past({ extras: { 4: [sport('Wielrennen', 60, 0)] } });
+ok(week4().sessions.some(s => /Optioneel/.test(s.detail)), 'na duursport is een rustige loop optioneel');
+past({ extras: { 4: [sport('Krachttraining', 60, 0, 'hard')] } });
+w4 = week4(); let dp = f.computeDayPlan(w4);
+ok(w4.sessions.filter(s => s.type !== 'easy').every(s => dp.assignment[s.idx] > 1) && dp.moved, 'tempo en lange duurloop niet op of na zware krachttraining');
+const vac = { id: 'b', from: ago(14), to: ago(1) };
+past({ breaks: [vac] }); const rested = week4();
+past({ breaks: [vac], extras: { 2: [run(6, 13), run(6, 10)], 3: [run(6, 6), run(6, 3)] } }); const active = week4();
+ok(active.lr > rested.lr && active.notes.some(n => /actief/.test(n)), `actief blijven tijdens een pauze (${rested.lr} → ${active.lr} km)`);
+const many = {}; [1, 2, 3, 4].forEach(w => many[w] = [run(22, 30 - w * 7 + 6), run(22, 30 - w * 7 + 4)]);
+set({ startDate: ago(28), raceDate: day(90) }); const slow = f.calcPaces().currentRaceSec;
+set({ startDate: ago(28), raceDate: day(90), extras: many });
+ok(f.calcPaces().currentRaceSec < slow, `meer weekkilometers scherpt de voorspelling (${f.secToTime(slow)} → ${f.secToTime(f.calcPaces().currentRaceSec)})`);
+past({ extras: { 3: [sport('Tennis', 60, 4)] } });
+ok(total(week4()) === total(plain), 'een uurtje extra sport verandert niets');
+past({ extras: { 3: [sport('Wielrennen', 90, 4)] } });
+ok(week4().sessions.some(s => s.type === 'quality'), 'anderhalf uur fietsen kost je tempotraining niet');
+const skipped = Object.fromEntries([1, 2, 3].map(w => [`w${w}-0`, { skipped: true, date: ago(27 - w * 7) }]));
+past({ logs: skipped });
+ok(f.generatePlan()[4].lr < f.generatePlan(null)[4].lr + 0.01 && f.generatePlan()[4].lr < 12, `steeds overgeslagen duurlopen remmen de opbouw (${f.generatePlan()[4].lr} km)`);
+set({ longestRun: 16 }); const base0 = f.calcPaces().raceSec;
+set({ longestRun: 16, breaks: [period(30, 50)] }); const base1 = f.calcPaces().raceSec;
+ok(Math.abs(base1 / base0 - 1.02) < 0.001, `3 weken vrij verschuift de verwachte eindtijd (${f.secToTime(base0)} → ${f.secToTime(base1)})`);
+set({ longestRun: 16, breaks: [period(30, 36)] });
+ok(f.calcPaces().raceSec === base0, 'een week vrij niet');
