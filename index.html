@@ -92,10 +92,12 @@
   .brand-logo{display:inline-flex; align-items:center; min-height:44px; min-width:44px; padding:0; background:none; border:none; user-select:none; -webkit-user-select:none;}
   .brand-logo:active{opacity:.6;}
   .brand-word{font-size:1.294rem; font-weight:800; letter-spacing:.02em; line-height:1; display:inline-flex; align-items:baseline;}
-  .brand-bar{align-self:baseline; margin-right:8px; width:6px; height:.72em; height:1cap; border-radius:99px; background:linear-gradient(0deg,var(--brand-a),var(--brand-b),var(--brand-c)); flex-shrink:0;}
+  .brand-name{position:relative;}
+  .brand-name::after{content:''; position:absolute; left:var(--ink-left,.06em); right:var(--ink-right,.05em); bottom:-7px; height:4px; border-radius:99px; background:linear-gradient(90deg,var(--brand-a),var(--brand-b),var(--brand-c));}
   .brand-dot{color:var(--accent); margin-left:1px;}
 
   .theme-dd{position:relative;}
+  .header-actions{display:flex; align-items:center; gap:4px;}
   .icon-trigger{position:relative; width:44px; height:44px; border-radius:50%; border:none; padding:0; background:transparent; display:inline-flex; align-items:center; justify-content:center;}
   .icon-trigger::before{content:''; position:absolute; width:32px; height:32px; border-radius:50%; background:var(--card); box-shadow:var(--chip-shadow);}
   .icon-trigger:active::before, .icon-trigger[aria-expanded="true"]::before{background:var(--fill);}
@@ -508,8 +510,10 @@
   <header class="top-header">
     <div class="header-inner">
       <button type="button" class="brand-logo" id="brandBtn" aria-label="Route42, ga naar Vandaag">
-        <span class="brand-word"><span class="brand-bar"></span>Route42<span class="brand-dot">.</span></span>
+        <span class="brand-word"><span class="brand-name">Route42</span><span class="brand-dot">.</span></span>
       </button>
+      <div class="header-actions">
+      <button type="button" class="icon-trigger" id="headerSwitchBtn" aria-label="Wissel van profiel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M17.5 14.6c2.4.6 4 2.6 4 5.4"/></svg></button>
       <div class="theme-dd">
         <button type="button" class="icon-trigger" id="themeBtn" aria-expanded="false" aria-controls="themeMenu" aria-label="Weergave kiezen"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
         <div class="dd-menu" id="themeMenu" role="group" aria-label="Weergave" hidden>
@@ -517,6 +521,7 @@
           <button type="button" class="dd-item" data-choice="light">Licht</button>
           <button type="button" class="dd-item" data-choice="dark">Donker</button>
         </div>
+      </div>
       </div>
     </div>
   </header>
@@ -548,6 +553,7 @@
         </div>
       </header>
       <div class="card today" id="todayCard"></div>
+      <div class="card" id="learnCard" hidden></div>
       <div class="card">
         <h2 class="card-head">Jouw route</h2>
         <div class="timeline-wrap"><div class="timeline" id="timelineToday"></div></div>
@@ -673,6 +679,14 @@
       </details>
 
       <details class="accordion">
+        <summary>Recente lopen (voor je zones)</summary>
+        <div class="acc-content">
+          <div id="historyRuns"></div>
+          <button type="button" class="btn secondary full" id="addHistoryBtn" style="margin-top:.75rem;">Lopen toevoegen of importeren</button>
+        </div>
+      </details>
+
+      <details class="accordion">
         <summary>Hartslagzones en tempo's</summary>
         <div class="acc-content">
           <div class="phase-tag">Maximale hartslag: <strong id="maxHrDisplay">—</strong><br><span id="hrFormulaMsg"></span></div>
@@ -737,7 +751,7 @@
       <input type="text" id="logTime" placeholder="30:00" autocomplete="off">
     </div>
     <div class="field">
-      <label for="logHr">Gem. hartslag (bpm, optioneel)</label>
+      <label for="logHr">Gem. hartslag (bpm): hiermee leert de app je zones</label>
       <input type="number" id="logHr" placeholder="Bv. 150" min="60" max="220" inputmode="numeric">
     </div>
     <div class="field">
@@ -799,6 +813,29 @@
       </select></div>
     <div class="field"><label id="raceTimeLabel" for="raceTime">Tijd (mm:ss of u:mm:ss)</label><input type="text" id="raceTime" placeholder="30:00" autocomplete="off"></div>
     <div class="field"><label for="raceHr">Gem. hartslag (bpm, optioneel)</label><input type="number" id="raceHr" placeholder="Bv. 150" min="60" max="220" inputmode="numeric"></div>
+  </form>
+</dialog>
+
+<!-- EERDERE LOPEN -->
+<dialog class="sheet" id="historyOverlay" aria-labelledby="historyTitle">
+  <form class="modal" id="historyForm" novalidate>
+    <div class="sheet-bar">
+      <button type="button" class="btn plain" data-close="historyOverlay">Sluiten</button>
+      <h2 id="historyTitle">Recente lopen</h2>
+      <span></span>
+    </div>
+    <p class="session-detail">Rustige lopen met hartslag zeggen het meest over je zones.</p>
+    <p class="goal-note" id="historyStatus" role="status"></p>
+    <div class="form-grid">
+      <div class="field"><label for="histDate">Datum</label><input type="date" id="histDate"></div>
+      <div class="field"><label for="histDistance">Afstand (km)</label><input type="number" id="histDistance" step="0.01" inputmode="decimal"></div>
+      <div class="field"><label for="histTime">Tijd (mm:ss)</label><input type="text" id="histTime" autocomplete="off"></div>
+      <div class="field"><label for="histHr">Gem. hartslag</label><input type="number" id="histHr" inputmode="numeric"></div>
+    </div>
+    <button type="submit" class="btn full">Loop toevoegen</button>
+    <h3 class="subhead">Uit Strava</h3>
+    <p class="goal-note">Vraag op de Strava-website een export van je gegevens aan. Kies uit het zipbestand <b>activities.csv</b>, of kies GPX-bestanden van losse lopen. De bestanden blijven op je apparaat.</p>
+    <div class="field"><label for="histFile">Bestand kiezen (.csv of .gpx)</label><input type="file" id="histFile" accept=".csv,.gpx" multiple></div>
   </form>
 </dialog>
 
@@ -915,6 +952,7 @@ function defaultUserState(){
     goal: null,
     injured: false,
     breaks: [],
+    history: [], // lopen van vóór de app, om je tempo's van te leren
     themeColor: null,
     theme: null,
     runnerEmoji: '🏃'
@@ -988,7 +1026,7 @@ function showToast(message, undo){
   t.classList.remove('leaving');
   t.hidden = false;
   $('toastMsg').textContent = message;
-  const arm = ()=>{ clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, undo ? 10000 : 3000); };
+  const arm = ()=>{ clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, undo ? 4000 : 2200); };
   t.onpointerenter = t.onfocusin = ()=>clearTimeout(toastTimer);
   t.onpointerleave = t.onfocusout = arm;
   arm();
@@ -1110,6 +1148,18 @@ function setupThemeMenu(){
   document.addEventListener('click', e=>{ if(!e.target.closest('.theme-dd')) closeThemeMenu(); });
   document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && !menu.hidden){ closeThemeMenu(); btn.focus(); } });
   paintThemeControl();
+}
+
+// De streep onder het logo loopt precies van de linkerkant van de R tot de rechterkant van de 2.
+// Hoeveel wit een letter om zich heen heeft, verschilt per lettertype, dus dat meten we.
+function alignBrandBar(){
+  const name = document.querySelector('.brand-name');
+  if(!name) return;
+  const style = getComputedStyle(name), ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const r = ctx.measureText('R'), two = ctx.measureText('2');
+  name.style.setProperty('--ink-left', `${-r.actualBoundingBoxLeft}px`);
+  name.style.setProperty('--ink-right', `${two.width - two.actualBoundingBoxRight + (parseFloat(style.letterSpacing) || 0)}px`);
 }
 
 // ---------- UTILS ----------
@@ -1331,7 +1381,7 @@ function bestReference(){
 // Zonder referentietijd: ruwe, voorzichtige schatting uit je logs
 function referenceFromLogs(limitW, limitIdx){
   let best = null;
-  getHistoricalLogsUpTo(limitW, limitIdx).slice(-12).forEach(item => {
+  [...(state.history || []).slice(0, 12).map(log => ({log})), ...getHistoricalLogsUpTo(limitW, limitIdx).slice(-12)].forEach(item => {
     const l = item.log;
     if(l.skipped || l.isSport || !(l.distance >= 2) || !l.timeSec) return;
     const hard = l.feel === 'hard' || (item.type === 'core' && item.idx === 1);
@@ -1342,6 +1392,176 @@ function referenceFromLogs(limitW, limitIdx){
   return best ? { distance: 10, timeSec: paceAt(best, pctSustained(50)) * 10 } : null;
 }
 
+// ---------- LEREN VAN JE EIGEN LOPEN ----------
+// Lopen van de laatste vier maanden met een tijd: uit je logboek en uit wat je vooraf toevoegde
+function ownRuns(limitW = Infinity, limitIdx = 999){
+  const logged = getHistoricalLogsUpTo(limitW, limitIdx)
+    .filter(i => !i.log.skipped && !i.log.isSport && i.log.distance && i.log.timeSec)
+    .map(i => ({ ...i.log, quality: i.type === 'core' && (i.log.plan?.type || (i.idx === 1 ? 'quality' : 'easy')) === 'quality' }));
+  const before = (state.history || []).filter(r => r.distance && r.timeSec
+    && !logged.some(l => l.date === r.date && Math.abs(l.distance - r.distance) < 0.3));
+  return [...before, ...logged]
+    .filter(r => !r.date || daysBetween(parseDate(r.date), new Date()) <= 120)
+    .sort((a,b) => (a.date || '').localeCompare(b.date || ''));
+}
+const median = list => { const v = [...list].sort((a,b)=>a-b), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m-1]+v[m])/2; };
+// Welk deel van je hartslagreserve gebruikte je bij deze loop? Zonder rusthartslag rekenen we met 60.
+function reserveUsed(run){
+  const rest = state.restHr || 60;
+  return (run.hr - rest) / (calculateMaxHr() - rest);
+}
+
+// Je tempo in zone 2, uit rustige lopen met hartslag. Onder je maximum loopt je snelheid
+// ongeveer gelijk op met het deel van je hartslagreserve dat je gebruikt.
+function learnedZone2(limitW, limitIdx){
+  const speeds = ownRuns(limitW, limitIdx)
+    .filter(r => r.hr && !r.quality && r.distance >= 2 && r.timeSec >= 600)
+    .map(r => ({ used: reserveUsed(r), speed: r.distance / r.timeSec }))
+    .filter(x => x.used >= 0.5 && x.used <= 0.85)
+    .map(x => x.speed / x.used)
+    .slice(-6);
+  if(!speeds.length) return null;
+  const full = median(speeds); // km/s bij de hele reserve
+  const used = ownRuns(limitW, limitIdx).filter(r => r.hr && !r.quality).map(reserveUsed).filter(u => u >= 0.5 && u <= 0.85).slice(-6);
+  return { n: speeds.length, full, low: 1/(full*0.70), high: 1/(full*0.60), from: Math.min(...used), to: Math.max(...used) };
+}
+
+// Ben je fitter dan je referentietijd zegt? Deel waarmee je conditie wordt bijgesteld.
+function fitnessGain(refVdot, limitW, limitIdx){
+  const runs = ownRuns(limitW, limitIdx).filter(r => r.distance >= 3);
+  // Een training is nooit sneller dan wat je in een wedstrijd kunt: dat is een ondergrens
+  const proven = Math.min(0.15, Math.max(0, ...runs.map(r => vdotFor(r.distance, r.timeSec)/refVdot - 1)));
+  // Schatting uit rustige lopen met hartslag; weegt half mee, want hitte en heuvels tellen ook
+  const estimates = runs.filter(r => r.hr && !r.quality)
+    .map(r => ({ used: reserveUsed(r), vo2: vo2AtSpeed(r.distance*1000/(r.timeSec/60)) }))
+    .filter(x => x.used >= 0.55 && x.used <= 0.85)
+    .map(x => 3.5 + (x.vo2 - 3.5)/x.used)
+    .slice(-6);
+  const byHr = estimates.length >= 3 ? Math.max(-0.03, Math.min(0.06, (median(estimates)/refVdot - 1) * 0.5)) : 0;
+  return proven > 0.005 ? Math.max(proven, byHr) : byHr;
+}
+
+// Tempo per hartslagzone, van langzaam naar snel. Uit je eigen lopen als die er zijn;
+// "own" is alleen waar voor zones waar je lopen ook echt in de buurt kwamen.
+function zonePaces(p){
+  if(!p) return null;
+  const z = p.z2, full = z ? z.full : null;
+  const at = (frac, fallback) => full ? 1/(full*frac) : fallback;
+  const edges = [ // tempo op 50, 60, 70, 80, 90 en 100% van je hartslagreserve
+    at(0.5, p.easyHigh * 1.18),
+    p.easyHigh,
+    p.easyLow,
+    Math.max(at(0.8, p.thresholdPace * 1.04), p.thresholdPace),
+    Math.max(at(0.9, (p.thresholdPace + p.intervalPace)/2), (p.thresholdPace + p.intervalPace)/2),
+    Math.max(at(1.0, p.intervalPace * 0.95), p.intervalPace * 0.95)
+  ];
+  for(let i=1; i<edges.length; i++) edges[i] = Math.min(edges[i], edges[i-1] - 5);
+  return [1,2,3,4,5].map(n => ({
+    zone: n, ...getHrZone(n), slow: edges[n-1], fast: edges[n],
+    own: !!z && z.to >= 0.4 + n*0.1 - 0.08 && z.from <= 0.5 + n*0.1 + 0.08
+  }));
+}
+
+// Hoogste hartslag die ooit gemeten is
+function highestHr(){
+  const all = [...(state.history || []), ...Object.values(state.logs || {}), ...Object.values(state.extras || {}).flat()];
+  return Math.max(0, ...all.map(r => Math.max(r.maxHr || 0, r.hr || 0)).filter(v => v <= 230));
+}
+
+// ---------- LOPEN INLEZEN (Strava-export of GPX) ----------
+function parseCsv(text){
+  const rows = []; let row = [], cell = '', quoted = false;
+  for(let i=0; i<text.length; i++){
+    const c = text[i];
+    if(quoted){
+      if(c !== '"') cell += c;
+      else if(text[i+1] === '"'){ cell += '"'; i++; }
+      else quoted = false;
+    } else if(c === '"') quoted = true;
+    else if(c === ',' || c === ';'){ row.push(cell); cell = ''; }
+    else if(c === '\n'){ row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if(c !== '\r') cell += c;
+  }
+  if(cell || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+function parseNumber(v){
+  let t = String(v ?? '').trim().replace(/\s/g, '');
+  if(!t) return 0;
+  if(t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g,'').replace(',', '.') : t.replace(/,/g,'');
+  else t = t.replace(',', '.');
+  return parseFloat(t) || 0;
+}
+const MONTHS = { jan:1, feb:2, mar:3, maa:3, mrt:3, apr:4, may:5, mei:5, jun:6, jul:7, aug:8, sep:9, oct:10, okt:10, nov:11, dec:12 };
+function parseActivityDate(v){
+  const t = String(v || '').toLowerCase();
+  const iso = (y,m,d) => m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}` : null;
+  let m;
+  if((m = t.match(/(\d{4})-(\d\d)-(\d\d)/))) return iso(+m[1], +m[2], +m[3]);
+  if((m = t.match(/(\d{1,2})\s+([a-z]{3})[a-z]*\.?\s+(\d{4})/))) return iso(+m[3], MONTHS[m[2]], +m[1]);
+  if((m = t.match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/))) return iso(+m[3], MONTHS[m[1]], +m[2]);
+  if((m = t.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/))) return iso(+m[3], +m[2], +m[1]);
+  return null;
+}
+// activities.csv uit de Strava-export, met Engelse of Nederlandse kolomnamen
+function parseStravaCsv(text){
+  const [head, ...rows] = parseCsv(text.replace(/^\uFEFF/, ''));
+  if(!head) return [];
+  const names = head.map(h => h.trim().toLowerCase());
+  const col = (...patterns) => { for(const p of patterns){ const i = names.findIndex(n => p.test(n)); if(i >= 0) return i; } return -1; };
+  const distances = names.map((n,i) => /^(distance|afstand)$/.test(n) ? i : -1).filter(i => i >= 0);
+  const date = col(/activity date|activiteitsdatum|datum van/, /date|datum/);
+  const type = col(/activity type|type activiteit|activiteitstype|sporttype|^type$/);
+  const time = col(/moving time|beweegtijd|bewegingstijd/, /elapsed time|verstreken tijd|^tijd$|^time$/);
+  const hr = col(/average heart rate|gemiddelde hartslag|gem\.? ?hartslag/);
+  const max = col(/^max(imum|imale|\.)? ?(heart rate|hartslag)/);
+  if(date < 0 || time < 0 || !distances.length) return [];
+  return rows.filter(r => type < 0 || (/run|hardlo|loop/i.test(r[type] || '') && !/walk|wandel|hike/i.test(r[type]))).map(r => {
+    let distance = parseNumber(r[distances[distances.length-1]]); // de tweede kolom is in meters
+    if(distance > 300) distance /= 1000;
+    const clock = /:/.test(r[time] || '') ? parseTimeToSec(r[time]) : parseNumber(r[time]);
+    return { date: parseActivityDate(r[date]), distance: Math.round(distance*100)/100, timeSec: Math.round(clock || 0),
+      hr: hr >= 0 ? Math.round(parseNumber(r[hr])) || null : null,
+      maxHr: max >= 0 ? Math.round(parseNumber(r[max])) || null : null, source:'strava' };
+  });
+}
+// Eén loop uit een GPX-bestand; stilstaan telt niet mee
+function parseGpx(text){
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const type = doc.getElementsByTagName('type')[0]?.textContent || '';
+  if(type && !/run|hardlo|^9$/i.test(type.trim())) return [];
+  const points = [...doc.getElementsByTagName('trkpt')].map(p => ({
+    lat: +p.getAttribute('lat') * Math.PI/180, lon: +p.getAttribute('lon') * Math.PI/180,
+    t: Date.parse(p.getElementsByTagName('time')[0]?.textContent),
+    hr: +(p.getElementsByTagNameNS('*', 'hr')[0]?.textContent || 0)
+  })).filter(p => p.t);
+  let meters = 0, seconds = 0;
+  for(let i=1; i<points.length; i++){
+    const a = points[i-1], b = points[i], dt = (b.t - a.t)/1000;
+    const d = 6371000 * Math.hypot((b.lon - a.lon) * Math.cos((a.lat + b.lat)/2), b.lat - a.lat);
+    if(dt > 0 && dt <= 60 && d/dt >= 1){ meters += d; seconds += dt; }
+  }
+  const rates = points.map(p => p.hr).filter(v => v > 0);
+  return [{ date: points.length ? isoDate(new Date(points[0].t)) : null, distance: Math.round(meters/10)/100, timeSec: Math.round(seconds),
+    hr: rates.length ? Math.round(rates.reduce((a,b)=>a+b,0)/rates.length) : null,
+    maxHr: rates.length ? Math.max(...rates) : null, source:'gpx' }];
+}
+// Alleen echte lopen van de laatste vier maanden, zonder dubbele
+function addHistory(found){
+  const have = [...(state.history || [])];
+  let added = 0;
+  found.forEach(r => {
+    const pace = r.timeSec / r.distance;
+    if(!r.date || !(r.distance >= 1) || !(r.timeSec >= 300) || !(pace >= 150 && pace <= 900)) return;
+    if(daysBetween(parseDate(r.date), new Date()) > 120 || r.date > isoDate(new Date())) return;
+    if(have.some(x => x.date === r.date && Math.abs(x.distance - r.distance) < 0.3)) return;
+    have.push({ ...r, id: 'h' + Date.now() + '-' + have.length });
+    added++;
+  });
+  state.history = have.sort((a,b) => b.date.localeCompare(a.date)).slice(0, 200);
+  return added;
+}
+
 function calcPaces(limitW = Infinity, limitIdx = 999){
   let ref = bestReference();
   const usingLogs = !ref;
@@ -1349,14 +1569,17 @@ function calcPaces(limitW = Infinity, limitIdx = 999){
   if(!ref) return null;
 
   const target = state.targetDistance || 42.195;
-  const vdot = vdotFor(ref.distance, ref.timeSec);
+  const refVdot = vdotFor(ref.distance, ref.timeSec);
+  const fit = usingLogs ? 0 : fitnessGain(refVdot, limitW, limitIdx);
+  const vdot = refVdot * (1 + fit);
+  const faster = 1 / (1 + 0.85*fit); // zoveel korter wordt je wedstrijdtijd
   const exponent = ref.distance >= 25 ? 1.06 : getExponentUpTo(limitW, limitIdx);
   const fade = target > ref.distance ? exponent : 1.06;
 
   // "Bij topvorm": dezelfde snelheid, met het duurvermogen helemaal op orde
-  const eliteRaceSec = riegel(ref.timeSec, ref.distance, target, 1.06);
+  const eliteRaceSec = riegel(ref.timeSec, ref.distance, target, 1.06) * faster;
   const formFactor = getFormFactorUpTo(limitW, limitIdx);
-  const currentRaceSec = Math.max(eliteRaceSec, riegel(ref.timeSec, ref.distance, target, fade) * formFactor);
+  const currentRaceSec = Math.max(eliteRaceSec, riegel(ref.timeSec, ref.distance, target, fade) * formFactor * faster);
   const bioFeedbackOffset = getHrBioFeedbackUpTo(limitW, limitIdx);
 
   // Ga je voor een streeftijd, dan lopen drempel- en intervaltempo geleidelijk mee (hooguit 6%)
@@ -1377,21 +1600,35 @@ function calcPaces(limitW = Infinity, limitIdx = 999){
   const loss = breakLoss();
   const raceSec = currentRaceSec * (1 + loss); // verwachte eindtijd op de wedstrijddag, met pauzes
 
+  // Duurlooptempo: zodra je eigen lopen met hartslag er zijn, gaan die voor op de formule
+  const thresholdPace = paceAt(vdot * ease * (1 + gain), 0.88);
+  const modelLow = paceAt(vdot * ease, 0.70), modelHigh = paceAt(vdot * ease, 0.62);
+  let easyLow = modelLow + bioFeedbackOffset, easyHigh = modelHigh + bioFeedbackOffset;
+  const z2 = learnedZone2(limitW, limitIdx);
+  if(z2){
+    const weight = Math.min(1, z2.n/2); // na twee lopen telt je eigen tempo helemaal
+    easyLow = Math.max(thresholdPace + 20, weight*z2.low/ease + (1-weight)*modelLow);
+    easyHigh = Math.max(easyLow + 15, weight*z2.high/ease + (1-weight)*modelHigh);
+  }
+
   return {
     vdot,
+    fit,
+    z2,
+    learned: z2 ? { n: z2.n, faster: Math.round((modelLow + modelHigh)/2 - (easyLow + easyHigh)/2) } : null,
     loss,
     raceSec,
     eased: ease < 1,
     eliteRaceSec,
     currentRaceSec,
-    easyLow: paceAt(vdot * ease, 0.70) + bioFeedbackOffset,
-    easyHigh: paceAt(vdot * ease, 0.62) + bioFeedbackOffset,
+    easyLow,
+    easyHigh,
     racePace: raceSec / target,
-    thresholdPace: paceAt(vdot * ease * (1 + gain), 0.88),
+    thresholdPace,
     intervalPace: paceAt(vdot * ease * (1 + gain), 0.975),
     exponent: fade,
     formFactor,
-    bioFeedbackOffset,
+    bioFeedbackOffset: z2 ? 0 : bioFeedbackOffset,
     usingLogs
   };
 }
@@ -1507,6 +1744,30 @@ function keptFit(span){
   return sessions >= 2 * (span.days / 7);
 }
 
+// ---------- NIEUW PLAN ----------
+// Nieuwe startdatum: elke log verhuist naar de week die bij zijn datum hoort. Wat van vóór de start is,
+// komt in "week 0": het telt niet als gedaan in je nieuwe plan, maar blijft in je logboek en de app leert ervan.
+function rebaseLogs(oldStart, newStart){
+  const last = planWeekCount();
+  const weekOf = date => { const d = daysBetween(parseDate(newStart), parseDate(date)); return d < 0 ? 0 : Math.min(last, Math.floor(d/7) + 1); };
+  const oldDate = (week, day = 0) => isoDate(addDays(parseDate(oldStart), (Math.max(1, week) - 1)*7 + day));
+  const logs = {}, extras = {}, prefs = {};
+  const put = (week, entry) => (extras[week] = extras[week] || []).push(entry);
+  Object.entries(state.logs || {}).forEach(([key, log]) => {
+    const [, w, idx] = key.match(/^w(\d+)-(\d+)$/);
+    const date = log.date || oldDate(+w), week = weekOf(date);
+    if(week > 0 && !logs[sessionKey(week, idx)]) logs[sessionKey(week, idx)] = log;
+    else if(!log.skipped) put(week, { id: Date.now() + Math.random(), isSport:false, label: log.plan?.label,
+      distance: log.distance, timeSec: log.timeSec, feel: log.feel, hr: log.hr, date, skipped:false });
+  });
+  Object.entries(state.extras || {}).forEach(([w, list]) => list.forEach(e => put(weekOf(e.date || oldDate(+w)), e)));
+  Object.entries(state.dayPrefs || {}).forEach(([w, days]) => Object.entries(days).forEach(([d, pref]) => {
+    const date = oldDate(+w, +d), diff = daysBetween(parseDate(newStart), parseDate(date));
+    if(diff >= 0) (prefs[weekOf(date)] = prefs[weekOf(date)] || {})[diff % 7] = pref;
+  }));
+  Object.assign(state, { logs, extras, dayPrefs: prefs, goal: null });
+}
+
 // ---------- VRIJE PERIODES ----------
 // Conditieverlies door langere pauzes vóór de wedstrijd (vuistregel van de app). Een pauze die al
 // voorbij is telt nog even lang door als hij duurde, tenzij je erna een nieuwe referentietijd had.
@@ -1598,7 +1859,10 @@ function generatePlan(goal = activeGoal()){
   } else {
       absPeakLR = state.pastVolume === 'low' ? 30 : (state.pastVolume === 'elite' ? 34 : 32);
   }
-  startLR = Math.min(startLR, absPeakLR);
+  // Liep je volgens je toegevoegde lopen al verder, dan beginnen we daar
+  const recentLong = Math.max(0, ...[...(state.history || []), ...((state.extras && state.extras[0]) || []).filter(e => !e.isSport && e.date && e.distance)]
+    .filter(r => { const ago = daysBetween(parseDate(r.date), startDate); return ago >= 0 && ago <= 28; }).map(r => r.distance));
+  startLR = Math.min(Math.max(startLR, Math.floor(recentLong*2)/2), absPeakLR);
 
   const peakWeekIndex = Math.max(0, totalWeeks - taperWeeks - 1);
   const maxInc = target <= 10 ? 1.0 : (target <= 21.1 ? 1.5 : 2.5);
@@ -2159,6 +2423,86 @@ function renderGoalCard(){
   card.querySelector('button').onclick = openGoalSheet;
 }
 
+// ---------- WAT DE APP VAN JE LOPEN LEERDE ----------
+function learnedNotes(p){
+  const notes = [];
+  if(!p) return notes;
+  if(p.learned && Math.abs(p.learned.faster) >= 8)
+    notes.push(`Je zone 2-tempo komt uit je eigen lopen: ${secToPace(p.easyLow)} – ${secToPace(p.easyHigh)}/km, ${Math.abs(p.learned.faster)} s/km ${p.learned.faster > 0 ? 'sneller' : 'rustiger'} dan de standaardformule.`);
+  if(Math.abs(p.fit) >= 0.01)
+    notes.push(p.fit > 0 ? `Je lopen laten zien dat je fitter bent dan je referentietijd: tempo’s en eindtijd zijn ${Math.round(p.fit*100)}% aangescherpt.`
+      : 'Bij rustige lopen ligt je hartslag hoger dan verwacht: tempo’s en eindtijd staan iets ruimer.');
+  return notes;
+}
+// Past de maximale hartslag niet bij wat er gemeten is?
+function maxHrAdvice(){
+  const seen = highestHr();
+  return !state.maxHrOverride && seen > calculateMaxHr() ? seen : null;
+}
+
+function renderHistoryRuns(){
+  const runs = state.history || [];
+  const row = r => `<div class="row-line"><div>${km(r.distance)} · ${secToPace(r.timeSec/r.distance)}/km<small>${fmtDate(parseDate(r.date))}${r.hr ? ` · ${r.hr} bpm` : ' · zonder hartslag'}</small></div>
+    <button type="button" class="icon-btn del-run" data-id="${esc(r.id)}" aria-label="Verwijder loop van ${fmtDate(parseDate(r.date))}">${ICONS.trash}</button></div>`;
+  $('historyRuns').innerHTML = (runs.length ? `<p class="goal-note">${runs.length} ${runs.length===1?'loop':'lopen'} toegevoegd.</p>` : '') + runs.slice(0, 8).map(row).join('');
+  $('historyRuns').querySelectorAll('.del-run').forEach(btn => btn.onclick = () =>
+    undoable('Loop verwijderd', ()=>{ state.history = state.history.filter(r => r.id !== btn.dataset.id); }));
+}
+
+// Bovenaan Vandaag: wat de app nog nodig heeft om je zone 2 goed te krijgen
+function renderLearnCard(){
+  const p = calcPaces(), card = $('learnCard'), max = maxHrAdvice();
+  const unknown = !p || !p.learned;
+  card.hidden = !unknown && !max;
+  if(card.hidden) return;
+  card.innerHTML = `${unknown ? `<h2 class="card-head">Kloppen je zones?</h2>
+      <p class="session-detail">Voeg een paar recente rustige lopen toe, met hartslag. Dan krijgt elke zone jouw eigen tempo.</p>
+      <button type="button" class="btn secondary full" id="learnAddBtn">Recente lopen toevoegen</button>` : ''}
+    ${max ? `<p class="extra-warn">Je mat ${max} bpm, hoger dan de geschatte maximale hartslag van ${calculateMaxHr()}. Daardoor liggen je zones te laag.</p>
+      <button type="button" class="btn secondary full" id="learnMaxBtn">Gebruik ${max} als maximum</button>` : ''}`;
+  if($('learnAddBtn')) $('learnAddBtn').onclick = openHistorySheet;
+  if($('learnMaxBtn')) $('learnMaxBtn').onclick = () => undoable('Maximale hartslag aangepast', ()=>{ state.maxHrOverride = max; });
+}
+
+function openHistorySheet(){
+  clearErrors($('historyForm'));
+  $('historyForm').reset();
+  $('histDate').value = isoDate(new Date());
+  $('historyStatus').textContent = '';
+  openDialog('historyOverlay');
+  $('historyOverlay').scrollTop = 0;
+}
+
+function saveHistoryRun(){
+  clearErrors($('historyForm'));
+  const date = $('histDate').value, distance = parseNumber($('histDistance').value), timeSec = parseTimeToSec($('histTime').value.trim());
+  const hrRaw = $('histHr').value.trim(), hr = hrRaw ? parseInt(hrRaw, 10) : null;
+  const oldest = isoDate(addDays(new Date(), -120));
+  if(!date || date < oldest || date > isoDate(new Date())) fieldError($('histDate'), 'Kies een datum in de afgelopen vier maanden.');
+  if(!(distance >= 1)) fieldError($('histDistance'), 'Vul de afstand in kilometers in.');
+  if(!timeSec || (distance >= 1 && !(timeSec/distance >= 150 && timeSec/distance <= 900))) fieldError($('histTime'), 'Vul de tijd in als mm:ss of u:mm:ss.');
+  if(hrRaw && !(hr >= 60 && hr <= 230)) fieldError($('histHr'), 'Vul een hartslag tussen 60 en 230 in.');
+  const invalid = $('historyForm').querySelector('[aria-invalid="true"]');
+  if(invalid){ invalid.focus(); return; }
+  const added = addHistory([{date, distance, timeSec, hr, maxHr:null, source:'hand'}]);
+  save(); render();
+  $('historyStatus').textContent = added ? 'Loop toegevoegd.' : 'Deze loop staat er al.';
+  ['histDistance','histTime','histHr'].forEach(id => $(id).value = '');
+}
+
+async function importRuns(files){
+  let found = [];
+  for(const file of files){
+    const text = await file.text();
+    found = found.concat(/\.gpx$/i.test(file.name) ? parseGpx(text) : parseStravaCsv(text));
+  }
+  const added = addHistory(found);
+  save(); render();
+  $('historyStatus').textContent = added
+    ? `${added} ${added===1?'loop':'lopen'} toegevoegd${found.some(r => r.hr) ? '' : '. Zonder hartslag kan de app je zone 2 niet leren'}.`
+    : 'Geen nieuwe lopen van de laatste vier maanden gevonden in dit bestand.';
+}
+
 // ---------- VAKANTIE EN PAUZES ----------
 const longDate = d => d.toLocaleDateString('nl-NL', {day:'numeric', month:'long'});
 const breakRange = b => b.from === b.to ? longDate(parseDate(b.from)) : `${longDate(parseDate(b.from))} – ${longDate(parseDate(b.to))}`;
@@ -2327,7 +2671,7 @@ function sessionPaceLabel(s, p){
     return `Tempo: ${secToPace(p.easyLow)} – ${secToPace(p.easyHigh)}/km`;
   }
   if(s.type==='easy'){
-    if(s.meta.kind==='recovery') return `Tempo: ${secToPace(p.easyHigh)} – ${secToPace(p.easyHigh+20)}/km (extra rustig)`;
+    if(s.meta.kind==='recovery'){ const z1 = zonePaces(p)[0]; return `Tempo: ${secToPace(z1.fast)} – ${secToPace(z1.slow)}/km (extra rustig)`; }
     return `Tempo: ${secToPace(p.easyLow)} – ${secToPace(p.easyHigh)}/km`;
   }
   if(s.type==='extra' && s.isSport) return null;
@@ -2713,6 +3057,8 @@ function render(){
   renderRaces();
   renderBreaks();
   renderHistory();
+  renderHistoryRuns();
+  renderLearnCard();
   renderTimelines();
 }
 
@@ -2725,7 +3071,11 @@ function renderToday(){
   if(today > parseDate(state.raceDate)){
     card.innerHTML = `<h2>Je wedstrijd is geweest</h2><p class="session-detail">Stel een nieuw doel in om een nieuw schema te maken.</p>
       <button type="button" class="btn full">Nieuw doel instellen</button>`;
-    card.querySelector('button').onclick = ()=>switchTab('profiel');
+    card.querySelector('button').onclick = ()=>{
+      switchTab('profiel');
+      $('startDateInput').value = isoDate(new Date()); // een nieuw plan begint vandaag
+      showToast('Kies je nieuwe wedstrijddatum en sla op');
+    };
     return;
   }
 
@@ -2806,11 +3156,13 @@ function renderHRZones(){
     "80-90% van max: drempel\n\nWat het is: zwaar tempo; praten lukt bijna niet meer.\nWat het doet: verhoogt je omslagpunt. Je leert melkzuur (verzuring) sneller af te breken.",
     "90-100% van max: maximaal\n\nWat het is: voluit sprinten; dit hou je maar kort vol.\nWat het doet: traint je topsnelheid en maximale prestatievermogen (voor korte intervallen)."
   ];
+  const paces = zonePaces(calcPaces());
   $('hrZonesWrap').innerHTML = tips.map((tip,i)=>{ // tip kan hieronder wijzigen
     const z = getHrZone(i+1);
     if(state.restHr) tip = tip.replace('van max', 'van je hartslagreserve');
-    return `<div class="row-line"><span class="label">Zone ${i+1} ${infoBtn('Zone '+(i+1), tip)}</span><span class="val">${z.low} - ${z.high} bpm</span></div>`;
-  }).join('');
+    const zp = paces && paces[i];
+    return `<div class="row-line"><span class="label">Zone ${i+1} ${infoBtn('Zone '+(i+1), tip)}</span><span class="val">${z.low} - ${z.high} bpm${zp ? `<small>${secToPace(zp.fast)} – ${secToPace(zp.slow)}/km · ${zp.own ? 'uit je lopen' : 'schatting'}</small>` : ''}</span></div>`;
+  }).join('') + (paces ? '<p class="goal-note">“Schatting” betekent dat je lopen nog niet in de buurt van die zone kwamen. Snellere zones zijn minder zeker.</p>' : '');
 }
 
 // ---------- WEEKOVERZICHT ----------
@@ -2917,6 +3269,7 @@ function renderWeekPanel(){
     wrap.appendChild(row);
   });
   const notes = [...(w.notes || [])];
+  if(w.weekNum >= currentWeekNum()) notes.push(...learnedNotes(calcPaces()));
   if(dayPlan.moved) notes.push('Tempo en lange duurloop staan waar mogelijk niet op of direct na je zware sportdagen.');
   $('weekNotes').hidden = !notes.length;
   $('weekNotes').innerHTML = notes.length ? `<strong>Aangepast aan je logs</strong><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>` : '';
@@ -2968,6 +3321,7 @@ function renderPaces(){
   if((state.targetDistance || 42.195) > 25 && loggedVolume()) extra += `<p>Je weekkilometers van de laatste vier weken tellen mee in deze voorspelling.</p>`;
   const lossText = p.loss ? `Je vrije periode maakt je naar schatting ${secToTime(p.raceSec - p.currentRaceSec)} langzamer. Voeg na je pauze een nieuwe referentietijd toe.` : '';
   if(lossText) extra += `<p>${lossText}</p>`;
+  learnedNotes(p).forEach(n => extra += `<p><strong>Geleerd van je lopen:</strong> ${n}</p>`);
   if(p.usingLogs) extra += `<p>Je hebt nog geen referentietijden, dus dit is een ruwe schatting op basis van je gelogde trainingen.</p>`;
   pred.innerHTML = `<p>${explanation}</p>${extra}`;
 
@@ -3057,6 +3411,10 @@ function renderHistory(){
     ((state.extras && state.extras[w.weekNum]) || []).forEach(ext => {
       if(isDone(ext)) rows.push({date:ext.date, label:ext.isSport ? ext.sportName : 'Extra training', planned:ext.distance, log:ext, sessionDef:null, isExtra:true, isSport:ext.isSport});
     });
+  });
+  // Trainingen van vóór dit plan
+  ((state.extras && state.extras[0]) || []).filter(isDone).forEach(ext => {
+    rows.push({date:ext.date, label:ext.isSport ? ext.sportName : ext.label || 'Eerdere training', planned:ext.distance, log:ext, sessionDef:null, isExtra:true, isSport:ext.isSport});
   });
   rows.sort((a,b)=> new Date(b.date)-new Date(a.date));
 
@@ -3237,6 +3595,7 @@ function saveProfile(){
     currentUsername = newName;
     allData[newName] = state;
   }
+  const oldStart = state.startDate;
   state.startDate = start;
   state.raceDate = race;
   state.targetDistance = parseFloat($('userTargetDist').value) || 42.2;
@@ -3254,6 +3613,7 @@ function saveProfile(){
   state.minDays = Math.max(1, Math.min(7, minD));
   state.maxDays = Math.max(1, Math.min(7, maxD));
   state.runnerEmoji = $('userEmoji').value;
+  if(oldStart && oldStart !== start){ rebaseLogs(oldStart, start); selectedWeekIdx = null; openRows.clear(); }
 
   save();
   render();
@@ -3297,7 +3657,8 @@ function setupEventListeners() {
   $('obAddRaceBtn').onclick = addObRace;
 
   $('profileForm').addEventListener('submit', e=>{ e.preventDefault(); saveProfile(); });
-  $('switchProfileBtn').onclick = ()=>window.location.reload();
+  $('switchProfileBtn').onclick = $('headerSwitchBtn').onclick = ()=>window.location.reload();
+  alignBrandBar();
 
   $('logForm').addEventListener('submit', e=>{ e.preventDefault(); saveLog(); });
   $('skipBtn').onclick = skipSession;
@@ -3311,6 +3672,10 @@ function setupEventListeners() {
   // Kies de soort alvast op basis van de naam, tot je zelf kiest
   $('logSportName').addEventListener('input', ()=>{ if(!$('logSportType').dataset.chosen) $('logSportType').value = guessSportType($('logSportName').value); });
   $('logSportType').addEventListener('change', ()=>{ $('logSportType').dataset.chosen = '1'; });
+
+  $('historyForm').addEventListener('submit', e=>{ e.preventDefault(); saveHistoryRun(); });
+  $('histFile').onchange = e => importRuns([...e.target.files]).then(()=>{ e.target.value = ''; });
+  $('addHistoryBtn').onclick = openHistorySheet;
 
   $('addBreakBtn').onclick = ()=>openBreakSheet(null);
   $('breakForm').addEventListener('submit', e=>{ e.preventDefault(); saveBreak(); });
@@ -3409,6 +3774,7 @@ function renderProfileListOrOnboarding() {
       if(!state.extras) state.extras = {};
       if(!state.dayPrefs) state.dayPrefs = {};
       if(!state.breaks) state.breaks = [];
+      if(!state.history) state.history = [];
       if(typeof state.minDays === 'undefined') state.minDays = 3;
       if(typeof state.maxDays === 'undefined') state.maxDays = 4;
       if(typeof state.targetDistance === 'undefined') state.targetDistance = 42.2;

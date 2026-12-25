@@ -9,7 +9,7 @@ const src = 'const DAY=86400000; let state;'
   + 'const $=()=>null; const km=n=>n+" km";'
   + part('// ---------- UTILS ----------', '// ---------- DAGVOORKEUREN ----------')
     .replace(/function renderGoalResult[\s\S]*$/, '')
-  + 'return {set:s=>(state=Object.assign(defaultUserState(),s)),calcPaces,generatePlan,computeDayPlan,assessGoal,readGoalTime,secToTime,secToPace,addDays,parseDate,isoDate};';
+  + 'return {set:s=>(state=Object.assign(defaultUserState(),s)),calcPaces,generatePlan,computeDayPlan,assessGoal,parseStravaCsv,addHistory,learnedZone2,zonePaces,rebaseLogs,state:()=>state,readGoalTime,secToTime,secToPace,addDays,parseDate,isoDate};';
 const f = new Function(src)();
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 
@@ -161,3 +161,52 @@ set({ longestRun: 16, breaks: [period(30, 50)] }); const base1 = f.calcPaces().r
 ok(Math.abs(base1 / base0 - 1.02) < 0.001, `3 weken vrij verschuift de verwachte eindtijd (${f.secToTime(base0)} → ${f.secToTime(base1)})`);
 set({ longestRun: 16, breaks: [period(30, 36)] });
 ok(f.calcPaces().raceSec === base0, 'een week vrij niet');
+
+// leren van eigen lopen
+const easyRun = (d, hr = 140, pace = 330) => ({ id: 'h' + d, date: ago(d), distance: 8, timeSec: 8 * pace, hr });
+set({ restHr: 55 }); const model = f.calcPaces();
+set({ restHr: 55, history: [easyRun(5), easyRun(9)] }); let lp = f.calcPaces();
+ok(lp.easyLow < model.easyLow - 15 && lp.learned.faster > 15, `zone 2 uit eigen lopen is sneller (${f.secToPace(model.easyLow)} → ${f.secToPace(lp.easyLow)})`);
+ok(lp.easyLow < 330 && lp.easyHigh > 330, `gelopen 5:30 bij 140 bpm valt in de geleerde zone (${f.secToPace(lp.easyLow)}–${f.secToPace(lp.easyHigh)})`);
+set({ restHr: 55, history: [easyRun(5)] });
+ok(f.calcPaces().easyLow < model.easyLow && f.calcPaces().easyLow > lp.easyLow, 'na één loop al half bijgesteld');
+set({ restHr: 55, extras: { 1: [{ distance: 8, timeSec: 2640, hr: 140, feel: 'right', date: ago(2) }, { distance: 8, timeSec: 2640, hr: 140, feel: 'right', date: ago(1) }] } });
+ok(f.calcPaces().easyLow < model.easyLow - 15, 'leert ook van lopen in het logboek');
+set({ logs: { 'w1-0': { distance: 12, timeSec: 12 * 285, feel: 'right', date: ago(1) } } }); let fitP = f.calcPaces();
+set({}); const unfit = f.calcPaces();
+ok(fitP.fit > 0.02 && fitP.raceSec < unfit.raceSec && fitP.thresholdPace < unfit.thresholdPace, `sneller dan verwacht gelopen: eindtijd ${f.secToTime(unfit.raceSec)} → ${f.secToTime(fitP.raceSec)}`);
+set({ logs: { 'w1-0': { distance: 12, timeSec: 12 * 420, feel: 'right', date: ago(1) } } });
+ok(f.calcPaces().raceSec === unfit.raceSec, 'rustig lopen zonder hartslag maakt de eindtijd niet slechter');
+set({ restHr: 55, history: [easyRun(5, 160, 400), easyRun(9, 160, 400), easyRun(12, 160, 400)] });
+ok(f.calcPaces().fit >= -0.03 && f.calcPaces().fit < 0, 'hoge hartslag bij langzaam lopen stelt hooguit 3% bij');
+set({ races: [], history: [easyRun(5), easyRun(9)] });
+ok(f.calcPaces() && f.calcPaces().learned, 'zonder referentietijd zijn toegevoegde lopen genoeg');
+set({ longestRun: 8, history: [{ date: ago(6), distance: 17, timeSec: 17 * 360 }] });
+ok(f.generatePlan()[0].lr >= 16, `een recente lange loop bepaalt het startpunt (${f.generatePlan()[0].lr} km)`);
+const csv = 'Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,Max Heart Rate,Elapsed Time,Moving Time,Distance,Average Heart Rate\n'
+  + `1,"${new Date(Date.now() - 3 * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}, 7:12:33 AM","Ochtend, rustig",Run,3100,8.02,171,3100,3000,8020.5,142\n`
+  + '2,"Jan 5, 2020, 7:12:33 AM",Oud,Run,3100,8.02,171,3100,3000,8020.5,142\n3,"Jan 5, 2026, 7:12:33 AM",Fiets,Ride,3100,30,150,3100,3000,30000,130\n';
+let rows = f.parseStravaCsv(csv);
+ok(rows.length === 2 && rows[0].distance === 8.02 && rows[0].timeSec === 3000 && rows[0].hr === 142 && rows[0].maxHr === 171, 'Engelse Strava-export gelezen, fietsritten overgeslagen');
+set({}); ok(f.addHistory(rows) === 1 && f.addHistory(rows) === 0 && f.state().history.length === 1, 'alleen recente lopen, geen dubbele');
+rows = f.parseStravaCsv('Datum van activiteit,Type activiteit,Beweegtijd,Afstand,Gemiddelde hartslag\n"5 mrt 2026, 07:12:33",Hardloopsessie,3000,"8,02",142\n');
+ok(rows.length === 1 && rows[0].date === '2026-03-05' && rows[0].distance === 8.02, 'Nederlandse kolomnamen en datum');
+
+// nieuw plan: logs verhuizen op datum
+set({ startDate: ago(21), restHr: 55, history: [easyRun(30)],
+  logs: { 'w1-0': { distance: 10, timeSec: 3300, hr: 140, feel: 'right', date: ago(20) }, 'w3-1': { skipped: true, date: ago(5) } },
+  extras: { 3: [{ isSport: true, sportName: 'Tennis', timeSec: 3600, feel: 'right', date: ago(4) }] } });
+let st = f.state(); st.startDate = day(0); st.raceDate = day(90); f.rebaseLogs(ago(21), day(0));
+ok(Object.keys(st.logs).length === 0 && st.extras[0].length === 2 && !st.extras[3], 'nieuw plan begint leeg; eerdere trainingen blijven bewaard');
+ok(f.generatePlan()[0].sessions.length >= 3 && f.calcPaces().learned.n === 2, 'en de app leert er nog van');
+st.startDate = ago(21); f.rebaseLogs(day(0), ago(21));
+ok(st.extras[1].length === 1 && st.extras[3].length === 1 && !st.extras[0], 'startdatum terugzetten zet ze terug op hun week');
+
+// alle vijf zones
+const check = z => z.length === 5 && z.every((x, i) => x.fast < x.slow && (!i || (x.slow <= z[i-1].slow && x.fast < z[i-1].fast && x.low >= z[i-1].low)));
+set({ restHr: 55 }); const zm = f.zonePaces(f.calcPaces());
+ok(check(zm) && zm.every(x => !x.own), 'vijf zones oplopend in tempo, zonder eigen lopen als schatting');
+set({ restHr: 55, history: [easyRun(5), easyRun(9)] }); const zl = f.zonePaces(f.calcPaces());
+ok(check(zl) && zl[1].own && !zl[4].own && zl.every((x, i) => x.fast <= zm[i].fast + 1), `alle zones volgen je eigen lopen (zone 1 t/m 5: ${zl.map(x => f.secToPace(x.fast)).join(', ')})`);
+set({ restHr: 55, history: [easyRun(5, 180, 270), easyRun(9, 180, 270)] });
+ok(check(f.zonePaces(f.calcPaces())), 'ook bij uitschieters blijven de zones op volgorde');
