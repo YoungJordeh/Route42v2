@@ -84,3 +84,32 @@ set({});
 ok(f.readGoalTime('3:45:00').sec === 13500, 'u:mm:ss gelezen');
 ok(/Bedoel je 3:45:00/.test(f.readGoalTime('3:45').error), '"3:45" bij een marathon geeft een vraag');
 ok(!!f.readGoalTime('abc').error && !!f.readGoalTime('1:00:00').error, 'onzin en onmogelijke tijd geweigerd');
+
+// vrije periodes
+const period = (a, b, id = 'b1') => ({ id, from: day(a), to: day(b) });
+const planned = () => f.generatePlan();
+const onDates = plan => plan.flatMap(w => { const dp = f.computeDayPlan(w); return Object.entries(dp.assignment).map(([i, d]) => ({ i, date: f.isoDate(dp.days[d].date), w })); });
+set({ longestRun: 16 });
+const normal = planned(), easyPace = f.calcPaces(8).easyLow;
+set({ longestRun: 16, breaks: [period(35, 55)] });          // weken 6 t/m 8 helemaal vrij
+let plan = planned();
+ok([5, 6, 7].every(i => plan[i].sessions.length === 0 && plan[i].lr === 0 && plan[i].away === 7), 'geen trainingen in vrije weken');
+ok(plan[8].comeback && plan[8].lr <= normal[4].lr * 0.75 + 0.01, `herstart met kortere duurloop (${plan[8].lr} km na ${plan[4].lr} km)`);
+ok(!plan[8].sessions.some(s => s.type === 'quality'), 'geen tempo of interval in de eerste week terug');
+ok(plan[9].lr <= plan[8].lr + Math.max(1.5, plan[8].lr * 0.1), 'daarna weer geleidelijk');
+ok(f.calcPaces(9).easyLow > easyPace + 5 && f.calcPaces(12).easyLow === easyPace, 'tempo tijdelijk rustiger, daarna weer gewoon');
+ok(onDates(plan).every(x => x.date < day(35) || x.date > day(55)), 'niets ingepland op vrije dagen');
+set({ longestRun: 16, breaks: [period(1, 3)] });
+plan = planned();
+ok(plan[0].away === 3 && plan[0].sessions.length >= 1 && plan[0].sessions.length <= 3 && !plan[1].comeback, 'een paar dagen vrij: minder trainingen, geen herstart');
+ok(onDates(plan).every(x => x.date < day(1) || x.date > day(3)), 'niets ingepland in het lange weekend');
+set({ longestRun: 16, breaks: [period(14, 24), period(25, 29, 'b2')] });
+ok(planned()[4].comeback && planned()[4].sessions.every(s => s.type !== 'quality'), 'aansluitende periodes tellen als één pauze');
+set({ raceDate: day(70), breaks: [period(60, 69)] });
+plan = planned();
+ok(f.isoDate(f.computeDayPlan(plan.at(-1)).days[f.computeDayPlan(plan.at(-1)).assignment[0]].date) === day(70), 'wedstrijd blijft staan na een pauze vlak ervoor');
+set({ longestRun: 16, breaks: [period(14, 20)], logs: { 'w3-0': { distance: 9, feel: 'right' } } });
+ok(planned()[2].sessions.some(s => s.idx === 0), 'al gelogde training in een vrije week blijft zichtbaar');
+set({ longestRun: 16 }); const free0 = f.assessGoal(f.calcPaces().currentRaceSec * 0.97, false);
+set({ longestRun: 16, breaks: [period(30, 60)] }); const free1 = f.assessGoal(f.calcPaces().currentRaceSec * 0.97, false);
+ok(free1.possible < free0.possible && free1.loss === 0.04 && free1.verdict !== 'haalbaar', `streeftijd houdt rekening met de pauze (${free0.verdict} → ${free1.verdict})`);

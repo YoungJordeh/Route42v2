@@ -187,6 +187,7 @@
   .post.adjusted .dot{background:var(--amber); border-color:var(--amber-text); color:#2B1A00; border-radius:4px;}
   .post.current .dot{box-shadow:0 0 0 3px var(--accent);}
   .post.current:not(.done):not(.adjusted) .dot{background:var(--accent); border-color:var(--accent);}
+  .post.away .dot{border-style:dashed;}
   .post .wk{font-size:.7rem; color:var(--text-muted); line-height:1.3; font-variant-numeric:tabular-nums;}
   .post.current .wk{color:var(--accent-text); font-weight:700;}
   .legend-row{display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:8px; font-size:.706rem; font-weight:500; color:var(--text-muted);}
@@ -244,7 +245,7 @@
   input:not([type="radio"]):not([type="checkbox"])[aria-invalid="true"], select[aria-invalid="true"]{box-shadow:inset 0 0 0 2px var(--red);}
   input::placeholder{color:transparent;}
   input[type="date"]{-webkit-appearance:none; appearance:none; display:block;}
-  input:disabled, .btn:disabled{opacity:.4;}
+  input:disabled, select:disabled, .btn:disabled, .icon-btn:disabled{opacity:.4;}
   @media (prefers-color-scheme: dark){ select option{background:var(--cell);} }
   .field{margin-bottom:14px; min-width:0;}
   .field > label, fieldset > legend{display:block; font-size:.765rem; color:var(--text-muted); margin-bottom:6px; padding:0;}
@@ -280,7 +281,8 @@
 
   .dayrow{display:grid; grid-template-columns:minmax(0,1fr) 4.75rem 2.75rem; gap:6px; align-items:center; padding:10px 0; border-bottom:.5px solid var(--border);}
   .dayrow:last-child{border-bottom:none;}
-  .dayrow .dname{grid-column:1/-1; font-size:.882rem; font-weight:600; text-transform:capitalize;}
+  .dayrow .dname{grid-column:1/-1; font-size:.882rem; font-weight:600;}
+  .dayrow .dname::first-letter{text-transform:uppercase;}
   .dayrow .icon-btn{color:var(--accent-text); background:var(--fill);}
   .rest-advice{margin-top:12px; font-size:.882rem; background:var(--accent-tint); color:var(--accent-text); border-radius:var(--radius-md); padding:10px 14px;}
 
@@ -539,7 +541,7 @@
       <div class="card">
         <h2 class="card-head">Jouw route</h2>
         <div class="timeline-wrap"><div class="timeline" id="timelineToday"></div></div>
-        <div class="legend-row"><span><b aria-hidden="true">✓</b>Gedaan</span><span><b class="adj" aria-hidden="true">–</b>Aangepast</span></div>
+        <div class="legend-row"><span><b aria-hidden="true">✓</b>Gedaan</span><span><b class="adj" aria-hidden="true">–</b>Aangepast</span><span><span aria-hidden="true">⏸️ </span>Vrije dagen</span></div>
       </div>
       <div class="predictions" id="topPredictionWrap"></div>
       <div class="card goal-card" id="goalCard"></div>
@@ -549,7 +551,7 @@
       <header class="page-head"><h1>Schema</h1></header>
       <div class="card">
         <div class="timeline-wrap"><div class="timeline" id="timeline"></div></div>
-        <div class="legend-row"><span><b aria-hidden="true">✓</b>Gedaan</span><span><b class="adj" aria-hidden="true">–</b>Aangepast</span></div>
+        <div class="legend-row"><span><b aria-hidden="true">✓</b>Gedaan</span><span><b class="adj" aria-hidden="true">–</b>Aangepast</span><span><span aria-hidden="true">⏸️ </span>Vrije dagen</span></div>
       </div>
       <div class="card">
         <h2 id="weekTitle">Week —</h2>
@@ -569,6 +571,11 @@
             <div class="rest-advice" id="restAdvice"></div>
           </div>
         </details>
+      </div>
+      <div class="card">
+        <h2 class="card-head">Vakantie en pauzes</h2>
+        <div id="breaksList"></div>
+        <button type="button" class="btn secondary full" id="addBreakBtn" style="margin-top:.75rem;">Periode toevoegen</button>
       </div>
     </section>
 
@@ -747,6 +754,24 @@
   </form>
 </dialog>
 
+<!-- VRIJE PERIODE -->
+<dialog class="sheet" id="breakOverlay" aria-labelledby="breakTitle">
+  <form class="modal" id="breakForm" novalidate>
+    <div class="sheet-bar">
+      <button type="button" class="btn plain" data-close="breakOverlay">Annuleren</button>
+      <h2 id="breakTitle">Vrije periode</h2>
+      <button type="submit" class="btn primary-action" id="saveBreakBtn">Opslaan</button>
+    </div>
+    <input type="hidden" id="breakEditId">
+    <div class="form-grid">
+      <div class="field"><label for="breakFrom">Van</label><input type="date" id="breakFrom"></div>
+      <div class="field"><label for="breakTo">Tot en met</label><input type="date" id="breakTo"></div>
+    </div>
+    <div class="field"><label for="breakNote">Reden (optioneel), bv. vakantie</label><input type="text" id="breakNote" maxlength="40" autocomplete="off"></div>
+    <div class="goal-result" id="breakPreview" aria-live="polite"></div>
+  </form>
+</dialog>
+
 <!-- STREEFTIJD -->
 <dialog class="sheet" id="goalOverlay" aria-labelledby="goalTitle">
   <form class="modal" id="goalForm" novalidate>
@@ -841,6 +866,7 @@ function defaultUserState(){
     dayPrefs: {},
     goal: null,
     injured: false,
+    breaks: [],
     themeColor: null,
     theme: null,
     runnerEmoji: '🏃'
@@ -1292,15 +1318,21 @@ function calcPaces(limitW = Infinity, limitIdx = 999){
     gain = Math.max(0, Math.min(0.06, (currentRaceSec - goal.timeSec) / currentRaceSec)) * progress;
   }
 
+  // Net terug van een pauze: de trainingstempo's staan tijdelijk rustiger
+  const weekNum = Number.isFinite(limitW) ? limitW : currentWeekNum();
+  const comeback = comebackFor(addDays(parseDate(state.startDate), (weekNum-1)*7));
+  const ease = comeback ? comeback.pace : 1;
+
   return {
     vdot,
+    eased: ease < 1,
     eliteRaceSec,
     currentRaceSec,
-    easyLow: paceAt(vdot, 0.70) + bioFeedbackOffset,
-    easyHigh: paceAt(vdot, 0.62) + bioFeedbackOffset,
+    easyLow: paceAt(vdot * ease, 0.70) + bioFeedbackOffset,
+    easyHigh: paceAt(vdot * ease, 0.62) + bioFeedbackOffset,
     racePace: currentRaceSec / target,
-    thresholdPace: paceAt(vdot * (1 + gain), 0.88),
-    intervalPace: paceAt(vdot * (1 + gain), 0.975),
+    thresholdPace: paceAt(vdot * ease * (1 + gain), 0.88),
+    intervalPace: paceAt(vdot * ease * (1 + gain), 0.975),
     exponent: fade,
     formFactor,
     bioFeedbackOffset,
@@ -1311,6 +1343,49 @@ function calcPaces(limitW = Infinity, limitIdx = 999){
 // Weken tot en met de week waarin de wedstrijd valt
 function planWeekCount(){
   return Math.max(1, Math.floor(daysBetween(parseDate(state.startDate), parseDate(state.raceDate)) / 7) + 1);
+}
+
+// ---------- VRIJE PERIODES ----------
+// Aaneengesloten vrije dagen; overlappende of aansluitende periodes tellen als één
+function breakSpans(){
+  const list = (state.breaks || []).filter(b => b.from && b.to && b.from <= b.to)
+    .map(b => ({ from: parseDate(b.from), to: parseDate(b.to), note: b.note || '' }))
+    .sort((a,b)=> a.from - b.from);
+  const spans = [];
+  list.forEach(b => {
+    const last = spans[spans.length-1];
+    if(last && b.from <= addDays(last.to, 1)){ if(b.to > last.to) last.to = b.to; }
+    else spans.push({...b});
+  });
+  spans.forEach(x => x.days = daysBetween(x.from, x.to) + 1);
+  return spans;
+}
+// De wedstrijddag zelf is nooit vrij
+function breakOn(date){
+  if(state.raceDate && isoDate(date) === state.raceDate) return null;
+  return breakSpans().find(x => date >= x.from && date <= x.to) || null;
+}
+
+// Rustig weer opbouwen na een pauze. Vuistregels: na twee weken stil daalt je conditie
+// meetbaar, na vier weken is recent opgebouwde winst grotendeels weg (Mujika & Padilla).
+const RETURN_RULES = [
+  { min:28, longRun:0.6,  pace:0.92, easyWeeks:2 },
+  { min:14, longRun:0.75, pace:0.95, easyWeeks:1 },
+  { min:7,  longRun:0.9,  pace:0.98, easyWeeks:0 }
+];
+// Valt deze week in de herstart na een pauze?
+function comebackFor(weekStart){
+  const weekEnd = addDays(weekStart, 6);
+  let found = null;
+  breakSpans().forEach(x => {
+    const rule = RETURN_RULES.find(r => x.days >= r.min);
+    const back = addDays(x.to, 1);
+    if(!rule || x.to < parseDate(state.startDate)) return;
+    const first = back >= weekStart && back <= weekEnd;
+    const second = rule.easyWeeks > 1 && back >= addDays(weekStart, -7) && back < weekStart;
+    if(first || second) found = { ...rule, first, days: x.days };
+  });
+  return found;
 }
 
 // De streeftijd telt alleen als je ervoor gekozen hebt, en alleen voor dezelfde afstand
@@ -1352,7 +1427,8 @@ function generatePlan(goal = activeGoal()){
   const maxD = state.maxDays || 4;
 
   const weeks = [];
-  const built = [startLR]; // lange duurlopen van eerdere weken
+  let built = [startLR]; // lange duurlopen van eerdere weken (sinds de laatste pauze)
+  let reached = startLR; // langste duurloop tot nu toe in het schema
   for(let i=0;i<totalWeeks;i++){
     const weekNum = i+1;
     const isRaceWeek = i === totalWeeks-1;
@@ -1360,8 +1436,19 @@ function generatePlan(goal = activeGoal()){
     const isCutback = !isTaper && !isRaceWeek && i !== peakWeekIndex && (weekNum % 4 === 0);
     const weekStart = addDays(startDate, i*7);
 
+    // Vrije dagen in deze week
+    let free = 0, freeBeforeRace = 0;
+    for(let d=0; d<7; d++){
+      const date = addDays(weekStart, d);
+      if(!breakOn(date)){ free++; if(date < raceDate) freeBeforeRace++; }
+    }
+    const comeback = free > 0 ? comebackFor(weekStart) : null;
+    if(comeback && comeback.first){
+      built = [Math.max(Math.min(target, 4), Math.floor(built[built.length-1] * comeback.longRun * 2) / 2)];
+    }
+
     // Extra's van de streeftijd gelden vanaf de week waarin je ervoor koos
-    const push = !!goal && weekNum >= goal.fromWeek && !isRaceWeek;
+    const push = !!goal && weekNum >= goal.fromWeek && !isRaceWeek && !comeback && free > 0;
     const fast = push && goal.settings.growth === 'fast';
 
     // V-factor right before this week started determines layout
@@ -1371,7 +1458,8 @@ function generatePlan(goal = activeGoal()){
     if(isRaceWeek){
       lr = target;
     } else if(isTaper){
-      lr = Math.round(Math.max(...built) * 0.6 * ((wStartVFactor-1)*0.5 + 1));
+      lr = Math.round(reached * 0.6 * ((wStartVFactor-1)*0.5 + 1));
+      lr = Math.min(lr, Math.max(...built));
     } else {
       const progress = peakWeekIndex>0 ? Math.min(1, i/peakWeekIndex) : 1;
       const peak = fast ? Math.max(peakLR, Math.min(34, absPeakLR*1.1, startLR + peakWeekIndex*maxInc*1.4)) : peakLR;
@@ -1383,7 +1471,8 @@ function generatePlan(goal = activeGoal()){
       // Voor een streeftijd die dat vraagt: 15% (of 2,5 km), met meer blessurerisico
       lr = Math.min(lr, ref + (fast ? Math.max(2.5, ref*0.15) : Math.max(1.5, ref*0.1)));
       lr = Math.floor(lr*2)/2;
-      if(!isCutback) built.push(lr);
+      if(comeback && comeback.first) lr = Math.min(lr, built[0]);
+      if(!isCutback && free > 0){ built.push(lr); reached = Math.max(reached, lr); }
     }
     
     if(!isRaceWeek){
@@ -1402,8 +1491,11 @@ function generatePlan(goal = activeGoal()){
     let runDays = Math.max(minD, Math.min(maxD, Math.round(baseDays)));
     if(push && !isCutback && !isTaper && goal.settings.extraDays) runDays = Math.max(runDays, Math.min(6, runDays + goal.settings.extraDays));
     const harder = push && !isTaper && !isCutback && goal.settings.extraDays > 0;
+    // Bij vrije dagen minder trainingen, met genoeg rust ertussen
+    if(free < 7) runDays = free === 0 ? 0 : Math.min(runDays, Math.max(1, free - Math.floor(free/3)));
+    if(free === 0 && !isRaceWeek) lr = 0;
     const raceDayIdx = Math.max(0, Math.min(6, daysBetween(weekStart, raceDate)));
-    if (isRaceWeek) runDays = Math.min(runDays, raceDayIdx > 0 ? 2 : 1);
+    if (isRaceWeek) runDays = freeBeforeRace > 0 ? Math.max(1, Math.min(runDays, 2)) : 1;
 
     const sessions = [];
 
@@ -1412,7 +1504,7 @@ function generatePlan(goal = activeGoal()){
       if(runDays > 1) {
           sessions.push({idx:1, type:'easy', label:'Losloopje', detail:'Kort en heel rustig om de benen los te maken', km: Math.min(3, target*0.5), meta:{kind:'recovery'}});
       }
-    } else {
+    } else if(runDays > 0) {
       const longRun = {idx:0, type:'long', label:'Lange duurloop', detail:'Rustig tempo', km: lr, meta:{kind:'longrun'}};
       // Om de week, in de tweede helft van de opbouw: een stuk op streeftempo
       if(push && !isCutback && !isTaper && target >= 10 && weekNum % 2 === 0 && progressRatio >= 0.4){
@@ -1434,7 +1526,9 @@ function generatePlan(goal = activeGoal()){
         qMeta = {kind:'interval', reps, hardMin:3, restMin:2};
       }
       
-      if (runDays >= 2) {
+      if (runDays >= 2 && comeback && comeback.easyWeeks) {
+          sessions.push({idx:1, type:'easy', label:'Rustige duurloop', detail:'Weer opbouwen na je pauze: nog geen tempo of interval', km: Math.max(3, Math.round(lr*0.28)), meta:{kind:'easy'}});
+      } else if (runDays >= 2) {
           const sV = getVFactorUpTo(weekNum, 1);
           let qKm = Math.max(4, Math.round((lr*0.35 + 1)*sV));
           if(isTempo) {
@@ -1475,7 +1569,7 @@ function generatePlan(goal = activeGoal()){
       sessions.push({idx, ...(log.plan || {type:'easy', label:'Eerder gelogde training', detail:'Staat niet meer in het huidige schema', km: log.distance || 0, meta:{kind:'easy'}})});
     }
 
-    weeks.push({weekNum, weekStart, isRaceWeek, isTaper, isCutback, runDays, lr, sessions});
+    weeks.push({weekNum, weekStart, isRaceWeek, isTaper, isCutback, runDays, lr, sessions, away: 7 - free, comeback: !!comeback});
   }
   return weeks;
 }
@@ -1512,7 +1606,9 @@ function computeDayPlan(week){
   const prefs = getDayPrefs(week.weekNum);
   const days = [];
   for(let i=0;i<7;i++){
-    days.push({idx:i, date:addDays(week.weekStart, i), status:prefs[i].status, duration:prefs[i].duration});
+    const date = addDays(week.weekStart, i);
+    const away = !!breakOn(date);
+    days.push({idx:i, date, away, status: away ? 'unavailable' : prefs[i].status, duration:prefs[i].duration});
   }
   
   const idealMapping = { 0: 6, 1: 1, 2: 3, 3: 5, 4: 2, 5: 4, 6: 0 };
@@ -1623,7 +1719,8 @@ function planStats(plan, fromWeek){
   let step = 0;
   build.forEach(w => {
     const i = w.weekNum - 1;
-    if(i > 0 && !w.isTaper) step = Math.max(step, w.lr / Math.max(...lrs.slice(Math.max(0,i-4), i)) - 1);
+    const before = lrs.slice(Math.max(0,i-4), i).filter(x => x > 0);
+    if(before.length && !w.isTaper) step = Math.max(step, w.lr / Math.max(...before) - 1);
   });
   return {
     days: Math.max(0, ...build.map(w => w.runDays)),
@@ -1659,14 +1756,20 @@ function assessGoal(goalSec, injured){
   const from = today > start ? today : start;
   const weeks = Math.max(0, Math.floor(daysBetween(from, parseDate(state.raceDate)) / 7));
   const lv = IMPROVEMENT[state.pastVolume] || IMPROVEMENT.med;
-  const possible = Math.min(lv.cap, lv.rate * Math.max(0, weeks - 1));
+  // Vrije dagen kosten trainingsweken; na een lange pauze moet je ook conditie inhalen
+  let awayDays = 0;
+  for(let d = new Date(from); d < parseDate(state.raceDate); d = addDays(d, 1)) if(breakOn(d)) awayDays++;
+  const loss = breakSpans().filter(x => x.to >= today && x.from <= parseDate(state.raceDate))
+    .reduce((sum, x) => sum + (x.days >= 28 ? 0.04 : x.days >= 14 ? 0.02 : 0), 0);
+  const possible = Math.min(lv.cap, lv.rate * Math.max(0, weeks - awayDays/7 - 1));
   const needed = (p.currentRaceSec - goalSec) / p.currentRaceSec;
 
   // Aangepast schema gaat in deze week als die net begint, anders volgende week
   const cur = currentWeekNum();
   const fromWeek = daysBetween(addDays(start, (cur-1)*7), today) <= 0 ? cur : Math.min(planWeekCount(), cur + 1);
 
-  const verdict = needed <= 0 ? 'ruim' : needed <= possible ? 'haalbaar' : needed <= possible*1.35 + .005 ? 'ambitieus' : needed <= possible*1.8 + .01 ? 'zwaar' : 'onrealistisch';
+  const gap = needed + loss;
+  const verdict = gap <= 0 ? 'ruim' : gap <= possible ? 'haalbaar' : gap <= possible*1.35 + .005 ? 'ambitieus' : gap <= possible*1.8 + .01 ? 'zwaar' : 'onrealistisch';
 
   const proposedPlan = generatePlan(null);
   const proposed = planStats(proposedPlan, fromWeek);
@@ -1685,8 +1788,8 @@ function assessGoal(goalSec, injured){
   const target = planStats(goalPlan, fromWeek);
 
   return {
-    paces: p, weeks, needed, possible, verdict, goal, proposed, target, shortLongRun, wanted, longest,
-    realisticSec: Math.ceil(p.currentRaceSec * (1 - possible) / 30) * 30,
+    paces: p, weeks, needed, possible, loss, awayDays, verdict, goal, proposed, target, shortLongRun, wanted, longest,
+    realisticSec: Math.ceil(p.currentRaceSec * (1 - (possible - loss)) / 30) * 30,
     riskProposed: injuryRisk(proposed, 'haalbaar', injured),
     riskTarget: injuryRisk(target, verdict, injured)
   };
@@ -1753,6 +1856,7 @@ function renderGoalResult(){
     <p>Verwacht nu: <strong>${secToTime(a.paces.currentRaceSec)}</strong>. ${a.needed > 0
       ? `Je moet <strong>${pct(a.needed)}</strong> sneller worden in ${a.weeks} ${a.weeks===1?'week':'weken'}; voor jouw niveau is tot ongeveer ${pct(a.possible)} gebruikelijk.`
       : 'Je hoeft niet sneller te worden om dit te halen.'}</p>
+    ${a.awayDays ? `<p>Je ${a.awayDays} vrije ${a.awayDays===1?'dag is':'dagen zijn'} meegerekend${a.loss ? `, plus ongeveer ${pct(a.loss)} conditieverlies dat je eerst moet inhalen` : ''}.</p>` : ''}
     ${a.shortLongRun ? `<p class="extra-warn">Je langste duurloop komt op ${km(a.longest)}. Voor deze afstand is minstens ${a.wanted} km aan te raden. Meer weken voorbereiding helpt het meest.</p>` : ''}
     ${a.verdict === 'onrealistisch' || a.verdict === 'zwaar' ? `<button type="button" class="btn secondary small" id="goalRealisticBtn">Vul een realistischer doel in: ${secToTime(a.realisticSec)}</button>` : ''}
     ${changes.length ? `<h3 class="subhead">Als je voor je streeftijd gaat</h3><ul>${changes.map(c=>`<li>${c}</li>`).join('')}</ul>` : ''}
@@ -1811,6 +1915,107 @@ function renderGoalCard(){
   card.querySelector('button').onclick = openGoalSheet;
 }
 
+// ---------- VAKANTIE EN PAUZES ----------
+const longDate = d => d.toLocaleDateString('nl-NL', {day:'numeric', month:'long'});
+const breakRange = b => b.from === b.to ? longDate(parseDate(b.from)) : `${longDate(parseDate(b.from))} – ${longDate(parseDate(b.to))}`;
+
+function renderBreaks(){
+  const el = $('breaksList');
+  const list = [...(state.breaks || [])].sort((a,b)=> a.from.localeCompare(b.from));
+  el.innerHTML = list.map(b => {
+    const days = daysBetween(parseDate(b.from), parseDate(b.to)) + 1;
+    const name = esc(b.note || 'Vrije periode');
+    return `<div class="row-line">
+      <div>${name}<small>${breakRange(b)} · ${days} ${days===1?'dag':'dagen'}</small></div>
+      <div style="display:flex;">
+        <button type="button" class="icon-btn edit-break" data-id="${esc(b.id)}" aria-label="Bewerk ${name}, ${breakRange(b)}">${ICONS.pencil}</button>
+        <button type="button" class="icon-btn del-break" data-id="${esc(b.id)}" aria-label="Verwijder ${name}, ${breakRange(b)}">${ICONS.trash}</button>
+      </div>
+    </div>`;
+  }).join('') || '<div class="empty-state">Kun je een tijdje niet trainen? Voeg de periode toe, dan past je schema zich aan.</div>';
+
+  el.querySelectorAll('.del-break').forEach(btn => btn.onclick = () =>
+    undoable('Periode verwijderd', ()=>{ state.breaks = state.breaks.filter(b => b.id !== btn.dataset.id); }));
+  el.querySelectorAll('.edit-break').forEach(btn => btn.onclick = () => openBreakSheet(state.breaks.find(b => b.id === btn.dataset.id)));
+}
+
+function openBreakSheet(b){
+  clearErrors($('breakForm'));
+  const today = isoDate(new Date());
+  $('breakTitle').textContent = b ? 'Periode bewerken' : 'Vrije periode';
+  $('breakEditId').value = b ? b.id : '';
+  $('breakFrom').value = b ? b.from : today;
+  $('breakTo').value = b ? b.to : isoDate(addDays(parseDate(today), 6));
+  $('breakNote').value = b ? b.note || '' : '';
+  renderBreakPreview();
+  openDialog('breakOverlay');
+  $('breakOverlay').scrollTop = 0;
+}
+
+// Leest het venster; geeft [periode, {veld: melding}]
+function readBreakForm(){
+  const from = $('breakFrom').value, to = $('breakTo').value, errors = {};
+  if(!from) errors.breakFrom = 'Kies de eerste vrije dag.';
+  if(!to) errors.breakTo = 'Kies de laatste vrije dag.';
+  else if(from && to < from) errors.breakTo = 'De laatste dag ligt vóór de eerste.';
+  else if(from && daysBetween(parseDate(from), parseDate(to)) > 365) errors.breakTo = 'Een periode kan hooguit een jaar duren.';
+  else if(from && state.raceDate >= from && state.raceDate <= to) errors.breakTo = `Je wedstrijd (${longDate(parseDate(state.raceDate))}) valt in deze periode. Kies andere dagen of wijzig je wedstrijddatum.`;
+  const id = $('breakEditId').value || 'b' + Date.now();
+  return [{ id, from, to, note: $('breakNote').value.trim() }, errors];
+}
+
+// Laat vooraf zien wat de periode met je schema doet
+function renderBreakPreview(){
+  const box = $('breakPreview');
+  clearErrors($('breakForm'));
+  const [b, errors] = readBreakForm();
+  Object.entries(errors).forEach(([id, msg]) => fieldError($(id), msg));
+  if(Object.keys(errors).length){ box.innerHTML = ''; return; }
+
+  const saved = state.breaks || [];
+  const others = saved.filter(x => x.id !== b.id);
+  const goal = state.goal && Math.abs(state.goal.km - (state.targetDistance||42.195)) < 0.01 ? state.goal : null;
+  const look = list => {
+    state.breaks = list;
+    const plan = generatePlan();
+    const build = plan.filter(w => !w.isRaceWeek);
+    return {
+      sessions: build.reduce((a,w)=>a + w.sessions.length, 0),
+      longRun: Math.max(0, ...build.map(w => w.lr)),
+      verdict: goal && calcPaces() ? assessGoal(goal.timeSec, !!state.injured).verdict : null
+    };
+  };
+  const before = look(others), after = look([...others, b]);
+  const span = breakSpans().find(x => parseDate(b.from) >= x.from && parseDate(b.from) <= x.to);
+  state.breaks = saved;
+
+  const days = daysBetween(parseDate(b.from), parseDate(b.to)) + 1;
+  const rule = RETURN_RULES.find(r => span.days >= r.min);
+  const lines = [];
+  if(b.to < state.startDate || b.from > state.raceDate) lines.push('Deze periode valt buiten je schema en verandert niets.');
+  else {
+    const gone = before.sessions - after.sessions;
+    if(gone > 0) lines.push(`${gone} ${gone===1?'training vervalt':'trainingen vervallen'}.`);
+    if(after.longRun < before.longRun) lines.push(`Je langste duurloop wordt ${km(after.longRun)} in plaats van ${km(before.longRun)}.`);
+    if(rule) lines.push(`Daarna bouwen we rustig op: eerst ${Math.round(rule.longRun*100)}% van je laatste lange duurloop${rule.easyWeeks ? `, ${rule.easyWeeks===1?'een week':'twee weken'} zonder tempo of interval` : ''} en rustigere tempo’s.`);
+    else lines.push('Bij minder dan een week vrij verlies je nauwelijks conditie; het schema loopt daarna gewoon door.');
+    if(daysBetween(parseDate(b.to), parseDate(state.raceDate)) <= 21) lines.push('Let op: dit valt vlak voor je wedstrijd.');
+    if(before.verdict && after.verdict && before.verdict !== after.verdict)
+      lines.push(`Je streeftijd ${secToTime(goal.timeSec)} gaat van “${VERDICTS[before.verdict].label}” naar “${VERDICTS[after.verdict].label}”.`);
+  }
+  box.innerHTML = `<p><strong>${days} ${days===1?'dag':'dagen'} vrij.</strong></p><ul>${lines.map(l=>`<li>${l}</li>`).join('')}</ul>`;
+}
+
+function saveBreak(){
+  clearErrors($('breakForm'));
+  const [b, errors] = readBreakForm();
+  Object.entries(errors).forEach(([id, msg]) => fieldError($(id), msg));
+  const invalid = $('breakForm').querySelector('[aria-invalid="true"]');
+  if(invalid){ invalid.focus(); return; }
+  closeDialog('breakOverlay');
+  undoable('Periode opgeslagen', ()=>{ state.breaks = [...(state.breaks || []).filter(x => x.id !== b.id), b]; });
+}
+
 // ---------- DAGVOORKEUREN ----------
 function renderDayPrefs(week){
   const plan = computeDayPlan(week);
@@ -1820,13 +2025,14 @@ function renderDayPrefs(week){
     return `
     <div class="dayrow">
       <span class="dname">${name}</span>
-      <select class="dp-status" data-day="${d.idx}" aria-label="Beschikbaarheid ${name}">
-        <option value="available" ${d.status==='available'?'selected':''}>Kan trainen</option>
-        <option value="unavailable" ${d.status==='unavailable'?'selected':''}>Kan niet trainen</option>
-        <option value="other_sport" ${d.status==='other_sport'?'selected':''}>Andere sport</option>
+      <select class="dp-status" data-day="${d.idx}" aria-label="Beschikbaarheid ${name}" ${d.away?'disabled':''}>
+        ${d.away ? '<option selected>Vrij gepland</option>' : ''}
+        <option value="available" ${!d.away && d.status==='available'?'selected':''}>Kan trainen</option>
+        <option value="unavailable" ${!d.away && d.status==='unavailable'?'selected':''}>Kan niet trainen</option>
+        <option value="other_sport" ${!d.away && d.status==='other_sport'?'selected':''}>Andere sport</option>
       </select>
-      <input type="number" class="dp-duration" data-day="${d.idx}" min="0" step="5" inputmode="numeric" placeholder="min" aria-label="Beschikbare minuten ${name}" value="${d.duration ?? ''}" ${d.status!=='unavailable'?'':'disabled'}>
-      <button type="button" class="icon-btn dp-repeat" data-day="${d.idx}" aria-label="Herhaal ${name} voor komende weken">${ICONS.repeat}</button>
+      <input type="number" class="dp-duration" data-day="${d.idx}" min="0" step="5" inputmode="numeric" placeholder="min" aria-label="Beschikbare minuten ${name}" value="${d.away ? '' : d.duration ?? ''}" ${d.status!=='unavailable'?'':'disabled'}>
+      <button type="button" class="icon-btn dp-repeat" data-day="${d.idx}" aria-label="Herhaal ${name} voor komende weken" ${d.away?'disabled':''}>${ICONS.repeat}</button>
     </div>`;
   }).join('');
 
@@ -1849,7 +2055,9 @@ function renderDayPrefs(week){
   });
 
   const advice = $('restAdvice');
-  if(plan.restIdx != null){
+  if(plan.days.every(d => d.away)){
+    advice.innerHTML = '<b>Vrij:</b> je hebt deze hele week geen trainingen gepland.';
+  } else if(plan.restIdx != null){
     const d = plan.days.find(x=>x.idx===plan.restIdx);
     advice.innerHTML = `<b>Rustdagadvies:</b> ${dayLabel(d.date)} — ${plan.restReason}.`;
   } else {
@@ -2174,12 +2382,14 @@ function renderTimeline(containerId, selectedIdx, onPick){
     const st = weekStatus(w);
     const post = document.createElement('button');
     post.type = 'button';
-    post.className = 'post' + (st==='done'?' done':'') + (st==='adjusted'?' adjusted':'') + (i===selectedIdx?' current':'');
+    const awayText = w.away === 7 ? 'vrije week' : w.away ? `${w.away} ${w.away===1?'dag':'dagen'} vrij` : '';
+    post.className = 'post' + (w.away === 7 ? ' away' : '') + (st==='done'?' done':'') + (st==='adjusted'?' adjusted':'') + (i===selectedIdx?' current':'');
     if(i===selectedIdx) post.setAttribute('aria-current','true');
-    post.setAttribute('aria-label', [`Week ${w.weekNum}`, i===curIdx?'deze week':'', statusText[st], w.isRaceWeek?'wedstrijdweek':`lange duurloop ${w.lr} km`].filter(Boolean).join(', '));
+    post.setAttribute('aria-label', [`Week ${w.weekNum}`, i===curIdx?'deze week':'', statusText[st], awayText, w.isRaceWeek?'wedstrijdweek': w.lr ? `lange duurloop ${w.lr} km` : ''].filter(Boolean).join(', '));
     let marker = '';
     if(i===curIdx) marker += `<span class="runner">${esc(state.runnerEmoji || '🏃')}</span>`;
     if(w.isRaceWeek) marker += '🏁';
+    else if(w.away && i!==curIdx) marker += '⏸️';
     post.innerHTML = `<span class="marker" aria-hidden="true">${marker}</span><span class="dot" aria-hidden="true">${st==='done'?'✓':st==='adjusted'?'–':''}</span><span class="wk" aria-hidden="true">${w.weekNum}</span>`;
     post.onclick = ()=>onPick(i);
     tl.appendChild(post);
@@ -2236,6 +2446,7 @@ function render(){
   renderHRZones();
   renderWeekPanel();
   renderRaces();
+  renderBreaks();
   renderHistory();
   renderTimelines();
 }
@@ -2256,7 +2467,7 @@ function renderToday(){
   // Alle geplande trainingen vanaf deze week, met hun dag
   const curIdx = findCurrentWeekIdx(currentPlan);
   const items = [];
-  currentPlan.slice(curIdx, curIdx+2).forEach(w=>{
+  currentPlan.slice(curIdx).forEach(w=>{
     const dayPlan = computeDayPlan(w);
     w.sessions.forEach(s=>{
       const log = state.logs[sessionKey(w.weekNum, s.idx)] || null;
@@ -2274,7 +2485,9 @@ function renderToday(){
   if(!item){
     const next = items.find(i=>i.date > today && !i.log);
     const before = today < currentPlan[0].weekStart;
-    heading = before ? `<h2>Je schema start op ${dayLabel(currentPlan[0].weekStart, long)}</h2>` : `<h2>Vandaag is een rustdag</h2>`;
+    const off = breakOn(today);
+    heading = before ? `<h2>Je schema start op ${dayLabel(currentPlan[0].weekStart, long)}</h2>`
+      : off ? `<h2>Je hebt vrij tot en met ${longDate(off.to)}</h2>` : `<h2>Vandaag is een rustdag</h2>`;
     if(!next){ card.innerHTML = heading; return; }
     item = next;
     heading += `<p class="session-detail" style="margin-bottom:1rem;">Volgende training: ${dayLabel(next.date, long)}</p>`;
@@ -2340,8 +2553,9 @@ function renderWeekPanel(){
   const w = currentPlan[selectedWeekIdx];
   $('weekTitle').textContent = `Week ${w.weekNum} van ${currentPlan.length}`;
   const goal = activeGoal();
-  const phaseLabel = (w.isRaceWeek ? 'Wedstrijdweek' : w.isTaper ? 'Afbouwweek: rustig naar de start toe' : w.isCutback ? 'Herstelweek: bewust wat minder' : 'Opbouwweek')
-    + (goal && w.weekNum >= goal.fromWeek && !w.isRaceWeek ? ' · gericht op je streeftijd' : '');
+  const phaseLabel = (w.away === 7 ? 'Vrije periode' : w.isRaceWeek ? 'Wedstrijdweek' : w.isTaper ? 'Afbouwweek: rustig naar de start toe' : w.comeback ? 'Rustig weer opbouwen' : w.isCutback ? 'Herstelweek: bewust wat minder' : 'Opbouwweek')
+    + (w.away && w.away < 7 ? ` · ${w.away} ${w.away===1?'dag':'dagen'} vrij` : '')
+    + (goal && w.weekNum >= goal.fromWeek && !w.isRaceWeek && !w.comeback && w.away < 7 ? ' · gericht op je streeftijd' : '');
 
   const endDate = addDays(w.weekStart, 6);
   const dayPlan = renderDayPrefs(w);
@@ -2432,12 +2646,13 @@ function renderWeekPanel(){
     };
     wrap.appendChild(row);
   });
+  if(!all.length) wrap.innerHTML = '<div class="empty-state">Geen trainingen in deze periode. Ga je toch lopen? Log het als extra training.</div>';
 
   const done = totalDoneKm + extraDoneKm;
-  $('weekPhase').innerHTML = `${phaseLabel} · ${fmtDate(w.weekStart)} – ${fmtDate(endDate)} · ${w.runDays} trainingen gepland
-    <div class="summary-box"><strong style="color:var(--text);">Gepland:</strong> <span style="color:var(--accent-text);">${totalPlannedKm.toFixed(1)} km</span>
+  $('weekPhase').innerHTML = `${phaseLabel} · ${fmtDate(w.weekStart)} – ${fmtDate(endDate)} · ${w.runDays === 0 ? 'geen trainingen' : w.runDays === 1 ? '1 training' : w.runDays + ' trainingen'} gepland
+    ${totalPlannedKm || done ? `<div class="summary-box"><strong style="color:var(--text);">Gepland:</strong> <span style="color:var(--accent-text);">${totalPlannedKm.toFixed(1)} km</span>
     ${done > 0 ? ` · <strong style="color:var(--text);">Gedaan:</strong> <span style="color:var(--green-text);">${done.toFixed(1)} km</span>` : ''}
-    ${extraDoneKm > 0 ? ` (waarvan ${extraDoneKm.toFixed(1)} km extra)` : ''}</div>`;
+    ${extraDoneKm > 0 ? ` (waarvan ${extraDoneKm.toFixed(1)} km extra)` : ''}</div>` : ''}`;
 
   if(scoreCount > 0) {
     const score = Math.min(10, Math.max(1, totalScore / scoreCount - skips));
@@ -2814,6 +3029,10 @@ function setupEventListeners() {
   };
   $('logRepeat').onchange = e => { $('repeatUntilWrap').hidden = !e.target.checked; };
 
+  $('addBreakBtn').onclick = ()=>openBreakSheet(null);
+  $('breakForm').addEventListener('submit', e=>{ e.preventDefault(); saveBreak(); });
+  ['breakFrom','breakTo'].forEach(id => $(id).onchange = renderBreakPreview);
+
   $('goalForm').addEventListener('submit', e=>e.preventDefault());
   $('goalTime').oninput = renderGoalResult;
   $('goalInjured').onchange = renderGoalResult;
@@ -2906,6 +3125,7 @@ function renderProfileListOrOnboarding() {
       if(!state.races) state.races = [];
       if(!state.extras) state.extras = {};
       if(!state.dayPrefs) state.dayPrefs = {};
+      if(!state.breaks) state.breaks = [];
       if(typeof state.minDays === 'undefined') state.minDays = 3;
       if(typeof state.maxDays === 'undefined') state.maxDays = 4;
       if(typeof state.targetDistance === 'undefined') state.targetDistance = 42.2;

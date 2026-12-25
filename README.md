@@ -10,6 +10,7 @@ Voor het icoon verwacht de pagina `R42_DEF.jpg` naast `index.html`. Dat bestand 
 - **Verwachte eindtijd:** Riegel (exponent 1,06) tot en met de halve marathon; daarboven extra verval op basis van je weekvolume, omdat 1,06 voor recreatieve lopers te optimistisch is ([Vickers & Vertosick, 2016](https://bmcsportsscimedrehabil.biomedcentral.com/articles/10.1186/s13102-016-0052-y)).
 - **Opbouw:** de lange duurloop groeit hooguit 10% (of 1,5 km) boven de langste van de vier weken ervoor. Aanleiding: [Frandsen e.a., 2025](https://pure.au.dk/portal/en/publications/how-much-running-is-too-much-identifying-high-risk-running-sessio/) vonden meer blessures bij sprongen boven 10% in één training.
 - **Maximale hartslag:** 208 − 0,7 × leeftijd (Tanaka, 2001).
+- **Vrije periodes:** op die dagen wordt niets ingepland. Vanaf 7, 14 en 28 dagen aaneen start de lange duurloop daarna op 90, 75 en 60% en staan de tempo's tijdelijk rustiger; vanaf 14 dagen eerst zonder tempo of interval. Dit zijn **vuistregels van de app**, geïnspireerd op onderzoek naar conditieverlies bij stoppen ([Mujika & Padilla, 2000](https://consensus.app/papers/details/w:029420c1-cd69-4de9-85d7-6f024483127d/)).
 - **Streeftijd:** de haalbaarheidsgrenzen en de blessurekans zijn **vuistregels van de app zelf**, niet wetenschappelijk gevalideerd. Onderzoek naar trainingsbelasting en blessures is niet eenduidig.
 
 ## Testen
