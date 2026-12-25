@@ -25,7 +25,7 @@ const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   const axe = async name => { await p.waitForTimeout(700); await p.addScriptTag({ content: axeSrc }); const r = await p.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.map(v => `${v.id} x${v.nodes.length}: ${v.nodes[0].target}`)); ok(!r.length, `toegankelijkheid ${name} ${r.join('; ')}`); };
 
   await p.goto(URL); await p.click('#profileList .btn'); await p.waitForSelector('#mainApp:not([hidden])');
-  ok(/Kloppen je zones/.test(await p.textContent('#learnCard')), 'vraagt vanaf het begin om recente lopen');
+  ok(/Kloppen je zones/.test(await p.textContent('#learnCard')) && /ontbreken nog/.test(await p.textContent('#learnCard')), 'vraagt vanaf het begin om recente lopen');
   await shot('17-zone2-vraag'); await axe('vandaag met vraag');
   const logo = await p.evaluate(() => { const n = document.querySelector('.brand-name'), s = getComputedStyle(n, '::after'); return { w: parseFloat(s.width), h: parseFloat(s.height), name: n.getBoundingClientRect().width }; });
   ok(logo.h === 4 && logo.w > logo.name - 8 && logo.w <= logo.name, `streep loopt onder Route42 (${logo.w.toFixed(1)} van ${logo.name.toFixed(1)} px)`);
@@ -63,6 +63,13 @@ const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   ok(await p.evaluate(() => state.history.length) === 0 && /verwijderd/.test(await p.textContent('#historyStatus')), 'loop verwijderen');
   await p.click('#historyUndo');
   ok(await p.evaluate(() => state.history.length) === 1, 'verwijderen ongedaan maken');
+  // een snelle loop geeft bij toevoegen een waarschuwing, bij verwijderen niet
+  await p.fill('#histDate', iso(-2)); await p.fill('#histDistance', '10'); await p.fill('#histM', '40');
+  await p.click('#histSubmit');
+  ok(/grote sprong/.test(await p.textContent('#historyStatus')), 'waarschuwt bij een grote sprong door toevoegen');
+  await p.locator('#historyAdded .row-line', { hasText: '10 km' }).locator('.del-run').click();
+  const after = await p.textContent('#historyStatus');
+  ok(/eindtijd gaat van/.test(after) && !/grote sprong/.test(after), 'geen waarschuwing bij verwijderen');
   await p.click('#historyAdded .del-run');
 
   await p.fill('#histDate', iso(-3)); await p.fill('#histDistance', '8'); await p.fill('#histM', '44'); await p.fill('#histHr', '140');
@@ -107,6 +114,14 @@ const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   ok(/Gebruik 196 als maximum/.test(await p.textContent('#learnCard')), 'meldt een hogere gemeten hartslag');
   await p.click('#learnMaxBtn');
   ok(await p.evaluate(() => calculateMaxHr()) === 196, 'maximum overgenomen');
+  // oude referentietijd
+  ok(await p.locator('#oldRefWarning').isHidden(), 'geen waarschuwing bij een recente referentietijd');
+  const recentDate = await p.evaluate(() => state.races[0].date);
+  await p.evaluate(d => { state.races[0].date = d; save(); render(); }, iso(-900));
+  ok(/ouder dan een half jaar/.test(await p.textContent('#oldRefWarning')), 'waarschuwt bij alleen een oude referentietijd');
+  await p.click('[data-tab="vandaag"]'); await p.locator('#oldRefWarning').scrollIntoViewIfNeeded(); await shot('25-oude-tijd'); await axe('oude referentietijd');
+  await p.evaluate(d => { state.races[0].date = d; save(); render(); }, recentDate);
+  ok(await p.locator('#oldRefWarning').isHidden(), 'waarschuwing verdwijnt met een recente tijd');
   // nieuw plan: andere startdatum in het profiel
   await p.evaluate(() => { state.logs = { 'w1-0': { distance: 9, timeSec: 3000, hr: 141, feel: 'right', date: state.startDate } }; save(); render(); });
   await p.click('[data-tab="profiel"]');

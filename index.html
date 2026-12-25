@@ -446,7 +446,7 @@
 
     <div id="obStep3" class="ob-step" hidden>
       <h3 class="subhead">Referentietijden (optioneel)</h3>
-      <p class="subtitle" style="margin-bottom:.75rem;">Heb je recent voluit gelopen? Met een tijd kloppen je tempo's vanaf dag 1. Geen tijd? Tik op Volgende.</p>
+      <p class="subtitle" style="margin-bottom:.75rem;">Heb je het laatste half jaar voluit gelopen? Met zo'n tijd kloppen je tempo's vanaf dag 1. Geen tijd? Tik op Volgende.</p>
       <div id="obRacesListWrap"></div>
       <div class="form-grid">
         <div class="field"><label for="obRefDist">Afstand (km)</label><input type="number" id="obRefDist" placeholder="Bv. 5" step="0.1" inputmode="decimal"></div>
@@ -569,6 +569,7 @@
         <div class="legend-row"><span><b aria-hidden="true">✓</b>Gedaan</span><span><b class="adj" aria-hidden="true">–</b>Aangepast</span><span><span aria-hidden="true">⏸️ </span>Vrije dagen</span></div>
       </div>
       <div class="predictions" id="topPredictionWrap"></div>
+      <p class="extra-warn" id="oldRefWarning" hidden></p>
       <div class="card goal-card" id="goalCard"></div>
     </section>
 
@@ -682,6 +683,7 @@
             <button type="button" class="btn secondary distance-btn" data-dist="21.1">21,1 km</button>
             <button type="button" class="btn secondary distance-btn" data-dist="42.2">42,2 km</button>
           </div>
+          <p class="extra-warn" id="oldRefNote" hidden></p>
           <div id="racesList"></div>
           <button type="button" class="btn secondary full" id="addRaceBtn" style="margin-top:.75rem;">Andere afstand toevoegen</button>
           <h3 class="subhead">Recente lopen</h3>
@@ -1402,6 +1404,20 @@ function bestReference(){
   const newest = [...races].sort((a,b)=> new Date(b.date) - new Date(a.date))[0];
   const recent = races.filter(r => daysBetween(parseDate(r.date || newest.date), new Date()) <= 183);
   return (recent.length ? recent : [newest]).reduce((best, r) => vdotFor(r.distance, r.timeSec) > vdotFor(best.distance, best.timeSec) ? r : best);
+}
+
+// Er is geen tijd van het afgelopen half jaar, dus de app rekent met een oude
+function oldReference(){
+  const ref = bestReference();
+  return ref && ref.date && daysBetween(parseDate(ref.date), new Date()) > 183 ? ref : null;
+}
+function renderOldRefWarning(){
+  const ref = oldReference();
+  const when = ref && parseDate(ref.date).toLocaleDateString('nl-NL', {month:'long', year:'numeric'});
+  ['oldRefWarning','oldRefNote'].forEach(id => {
+    $(id).hidden = !ref;
+    $(id).textContent = ref ? `Let op: je verwachte eindtijd en tempo's rusten op een referentietijd uit ${when}. Die is ouder dan een half jaar en zegt weinig over je conditie van nu. Voeg een recente tijd toe.` : '';
+  });
 }
 
 // Zonder referentietijd: ruwe, voorzichtige schatting uit je logs
@@ -2497,7 +2513,7 @@ function renderLearnCard(){
   card.hidden = !unknown && !max;
   if(card.hidden) return;
   card.innerHTML = `${unknown ? `<h2 class="card-head">Kloppen je zones?</h2>
-      <p class="session-detail">${count ? `Je hebt ${count} ${count===1?'loop':'lopen'} toegevoegd. Voor je zones is een rustige loop met hartslag nodig.` : 'Voeg een paar recente rustige lopen toe, met hartslag. Dan krijgt elke zone jouw eigen tempo.'}</p>
+      <p class="session-detail">${count ? `Je hebt ${count} ${count===1?'loop':'lopen'} toegevoegd. Een rustige loop met hartslag ontbreekt nog. Zodra die erin staat, verdwijnt dit kaartje van Vandaag.` : 'Je recente lopen ontbreken nog. Voeg een paar rustige lopen toe, met hartslag. Dan krijgt elke zone jouw eigen tempo en verdwijnt dit kaartje van Vandaag.'}</p>
       <button type="button" class="btn secondary full" id="learnAddBtn">Recente lopen toevoegen</button>` : ''}
     ${max ? `<p class="extra-warn">Je mat ${max} bpm, hoger dan de geschatte maximale hartslag van ${calculateMaxHr()}. Daardoor liggen je zones te laag.</p>
       <button type="button" class="btn secondary full" id="learnMaxBtn">Gebruik ${max} als maximum</button>` : ''}`;
@@ -2545,15 +2561,16 @@ function renderHistoryAdded(){
   bindRunButtons(el, id => {
     const before = state.history, time = calcPaces()?.raceSec;
     state.history = withoutRun(id);
-    afterHistoryChange('Loop verwijderd.', time, before);
+    afterHistoryChange('Loop verwijderd.', time, before, false);
   });
 }
-function afterHistoryChange(text, oldTime, before){
+// check: alleen bij toevoegen of wijzigen kan een tikfout de oorzaak van een grote sprong zijn
+function afterHistoryChange(text, oldTime, before, check = true){
   save(); render(); renderHistoryAdded();
   const time = calcPaces()?.raceSec;
   if(time && oldTime && Math.abs(time - oldTime) >= 30){
     text += ` Je verwachte eindtijd gaat van ${secToTime(oldTime)} naar ${secToTime(time)}.`;
-    if(Math.abs(time - oldTime) / oldTime > 0.03) text += ' Dat is een grote sprong: controleer afstand en tijd.';
+    if(check && Math.abs(time - oldTime) / oldTime > 0.03) text += ' Dat is een grote sprong: controleer afstand en tijd.';
   } else if(time && !oldTime) text += ` Je verwachte eindtijd is nu ${secToTime(time)}.`;
   historyMessage(text, before);
 }
@@ -3459,12 +3476,13 @@ function renderPaces(){
 }
 
 function renderRaces(){
+  renderOldRefWarning();
   const el = $('racesList');
   const sorted = [...state.races].sort((a,b)=> new Date(b.date)-new Date(a.date));
   el.innerHTML = sorted.map(r=>{
     const name = `${r.distance} km in ${secToTime(r.timeSec)}`;
     return `<div class="row-line">
-      <div>${name}<small>${fmtDate(r.date)}${r.hr ? ` · ${r.hr} bpm` : ''}</small></div>
+      <div>${name}<small>${new Date(r.date).toLocaleDateString('nl-NL', {day:'numeric', month:'short', year:'numeric'})}${r.hr ? ` · ${r.hr} bpm` : ''}</small></div>
       <div style="display:flex;">
         <button type="button" class="icon-btn edit-race" data-id="${esc(r.id)}" aria-label="Bewerk ${name}">${ICONS.pencil}</button>
         <button type="button" class="icon-btn del-race" data-id="${esc(r.id)}" aria-label="Verwijder ${name}">${ICONS.trash}</button>
