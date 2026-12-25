@@ -342,7 +342,16 @@
   }
   .modal{padding:20px;}
   .modal h2{font-size:1.294rem; font-weight:700;}
-  .sheet-bar{display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px; margin-bottom:16px; text-align:center;}
+  .sheet-bar{display:grid; grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr); align-items:center; gap:8px; margin-bottom:16px; text-align:center;}
+  .sheet-bar > :first-child{justify-self:start;}
+  .sheet-bar > :last-child{justify-self:end;}
+  .parts{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:8px;}
+  .pair{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:10px; align-items:start;}
+  #histErrors:empty{display:none;}
+  #histErrors{margin:0 0 12px;}
+  .history-status{font-size:.882rem; margin:10px 0 0;}
+  .history-status:empty{display:none;}
+  #histFileBtn{margin-top:12px;}
   .sheet-bar h2{font-size:1rem; font-weight:600; overflow-wrap:anywhere;}
   .sheet-bar .btn{min-height:44px;}
   .sheet-bar .btn.primary-action{padding-inline:16px;}
@@ -664,7 +673,7 @@
       </form>
 
       <details class="accordion">
-        <summary>Referentietijden</summary>
+        <summary>Referentietijden en recente lopen</summary>
         <div class="acc-content">
           <p class="subtitle" style="margin:0 0 .75rem;">Voeg een tijd toe voor deze afstanden:</p>
           <div class="race-buttons">
@@ -675,16 +684,13 @@
           </div>
           <div id="racesList"></div>
           <button type="button" class="btn secondary full" id="addRaceBtn" style="margin-top:.75rem;">Andere afstand toevoegen</button>
-        </div>
-      </details>
-
-      <details class="accordion">
-        <summary>Recente lopen (voor je zones)</summary>
-        <div class="acc-content">
+          <h3 class="subhead">Recente lopen</h3>
+          <p class="goal-note">Deze lopen tellen mee voor je zones en je verwachte eindtijd.</p>
           <div id="historyRuns"></div>
           <button type="button" class="btn secondary full" id="addHistoryBtn" style="margin-top:.75rem;">Lopen toevoegen of importeren</button>
         </div>
       </details>
+
 
       <details class="accordion">
         <summary>Hartslagzones en tempo's</summary>
@@ -820,22 +826,42 @@
 <dialog class="sheet" id="historyOverlay" aria-labelledby="historyTitle">
   <form class="modal" id="historyForm" novalidate>
     <div class="sheet-bar">
-      <button type="button" class="btn plain" data-close="historyOverlay">Sluiten</button>
-      <h2 id="historyTitle">Recente lopen</h2>
       <span></span>
+      <h2 id="historyTitle">Recente lopen</h2>
+      <button type="button" class="icon-trigger" data-close="historyOverlay" aria-label="Sluiten"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
-    <p class="session-detail">Rustige lopen met hartslag zeggen het meest over je zones.</p>
-    <p class="goal-note" id="historyStatus" role="status"></p>
-    <div class="form-grid">
+    <p class="session-detail">Rustige lopen met hartslag zeggen het meest over je zones. Voeg er één toe, of kies onderaan <b>meerdere GPX- of CSV-bestanden tegelijk</b>.</p>
+    <input type="hidden" id="histEditId">
+    <div class="pair">
       <div class="field"><label for="histDate">Datum</label><input type="date" id="histDate"></div>
       <div class="field"><label for="histDistance">Afstand (km)</label><input type="number" id="histDistance" step="0.01" inputmode="decimal"></div>
-      <div class="field"><label for="histTime">Tijd (mm:ss)</label><input type="text" id="histTime" autocomplete="off"></div>
-      <div class="field"><label for="histHr">Gem. hartslag</label><input type="number" id="histHr" inputmode="numeric"></div>
     </div>
-    <button type="submit" class="btn full">Loop toevoegen</button>
-    <h3 class="subhead">Uit Strava</h3>
-    <p class="goal-note">Vraag op de Strava-website een export van je gegevens aan. Kies uit het zipbestand <b>activities.csv</b>, of kies GPX-bestanden van losse lopen. De bestanden blijven op je apparaat.</p>
-    <div class="field"><label for="histFile">Bestand kiezen (.csv of .gpx)</label><input type="file" id="histFile" accept=".csv,.gpx" multiple></div>
+    <fieldset class="field">
+      <legend>Wat wil je invullen?</legend>
+      <div class="feel-options">
+        <label><input type="radio" name="histMode" value="time" checked><span>Totale tijd</span></label>
+        <label><input type="radio" name="histMode" value="pace"><span>Gemiddeld tempo</span></label>
+      </div>
+    </fieldset>
+    <div class="parts" id="histTimeWrap" role="group" aria-label="Totale tijd">
+      <div class="field"><label for="histH">Uur</label><input type="number" id="histH" min="0" max="23" inputmode="numeric"></div>
+      <div class="field"><label for="histM">Minuten</label><input type="number" id="histM" min="0" max="599" inputmode="numeric"></div>
+      <div class="field"><label for="histS">Seconden</label><input type="number" id="histS" min="0" max="59" inputmode="numeric"></div>
+    </div>
+    <div class="pair" id="histPaceWrap" role="group" aria-label="Gemiddeld tempo per kilometer" hidden>
+      <div class="field"><label for="histPaceM">Min per km</label><input type="number" id="histPaceM" min="0" max="15" inputmode="numeric"></div>
+      <div class="field"><label for="histPaceS">Seconden</label><input type="number" id="histPaceS" min="0" max="59" inputmode="numeric"></div>
+    </div>
+    <div class="field"><label for="histHr">Gem. hartslag (bpm, optioneel)</label><input type="number" id="histHr" inputmode="numeric"></div>
+    <p class="field-error" id="histErrors" role="alert"></p>
+    <button type="submit" class="btn full" id="histSubmit">Loop toevoegen</button>
+    <p class="history-status" id="historyStatus" role="status"></p>
+    <button type="button" class="btn plain" id="historyUndo" hidden>Ongedaan maken</button>
+    <div id="historyAdded"></div>
+    <h3 class="subhead">Meerdere lopen uit Strava</h3>
+    <p class="goal-note">Vraag op de Strava-website een export van je gegevens aan. Kies uit het zipbestand <b>activities.csv</b> (al je lopen in één keer), of selecteer meerdere GPX-bestanden. De bestanden blijven op je apparaat.</p>
+    <input type="file" id="histFile" accept=".csv,.gpx" multiple hidden>
+    <button type="button" class="btn full" id="histFileBtn">Kies bestanden</button>
   </form>
 </dialog>
 
@@ -2440,67 +2466,166 @@ function maxHrAdvice(){
   return !state.maxHrOverride && seen > calculateMaxHr() ? seen : null;
 }
 
+function runRow(r){
+  const name = `loop van ${fmtDate(parseDate(r.date))}`;
+  return `<div class="row-line"><div>${km(r.distance)} in ${secToTime(r.timeSec)}<small>${fmtDate(parseDate(r.date))} · ${secToPace(r.timeSec/r.distance)}/km · ${r.hr ? `${r.hr} bpm` : 'zonder hartslag'}</small></div>
+    <div style="display:flex;">
+      <button type="button" class="icon-btn edit-run" data-id="${esc(r.id)}" aria-label="Bewerk ${name}">${ICONS.pencil}</button>
+      <button type="button" class="icon-btn del-run" data-id="${esc(r.id)}" aria-label="Verwijder ${name}">${ICONS.trash}</button>
+    </div></div>`;
+}
+function bindRunButtons(root, remove){
+  root.querySelectorAll('.edit-run').forEach(btn => btn.onclick = () => openHistorySheet(state.history.find(r => r.id === btn.dataset.id)));
+  root.querySelectorAll('.del-run').forEach(btn => btn.onclick = () => remove(btn.dataset.id));
+}
+const withoutRun = id => state.history.filter(r => r.id !== id);
+
+let showAllRuns = false;
 function renderHistoryRuns(){
-  const runs = state.history || [];
-  const row = r => `<div class="row-line"><div>${km(r.distance)} · ${secToPace(r.timeSec/r.distance)}/km<small>${fmtDate(parseDate(r.date))}${r.hr ? ` · ${r.hr} bpm` : ' · zonder hartslag'}</small></div>
-    <button type="button" class="icon-btn del-run" data-id="${esc(r.id)}" aria-label="Verwijder loop van ${fmtDate(parseDate(r.date))}">${ICONS.trash}</button></div>`;
-  $('historyRuns').innerHTML = (runs.length ? `<p class="goal-note">${runs.length} ${runs.length===1?'loop':'lopen'} toegevoegd.</p>` : '') + runs.slice(0, 8).map(row).join('');
-  $('historyRuns').querySelectorAll('.del-run').forEach(btn => btn.onclick = () =>
-    undoable('Loop verwijderd', ()=>{ state.history = state.history.filter(r => r.id !== btn.dataset.id); }));
+  const runs = state.history || [], el = $('historyRuns');
+  el.innerHTML = (showAllRuns ? runs : runs.slice(0, 8)).map(runRow).join('')
+    + (runs.length > 8 && !showAllRuns ? `<button type="button" class="btn plain" id="allRunsBtn">Toon alle ${runs.length} lopen</button>` : '')
+    || '<div class="empty-state">Nog geen lopen toegevoegd.</div>';
+  bindRunButtons(el, id => undoable('Loop verwijderd', ()=>{ state.history = withoutRun(id); }));
+  if($('allRunsBtn')) $('allRunsBtn').onclick = ()=>{ showAllRuns = true; renderHistoryRuns(); };
 }
 
-// Bovenaan Vandaag: wat de app nog nodig heeft om je zone 2 goed te krijgen
+// Bovenaan Vandaag: wat de app nog nodig heeft om je zones goed te krijgen
 function renderLearnCard(){
   const p = calcPaces(), card = $('learnCard'), max = maxHrAdvice();
-  const unknown = !p || !p.learned;
+  const unknown = !p || !p.learned, count = (state.history || []).length;
   card.hidden = !unknown && !max;
   if(card.hidden) return;
   card.innerHTML = `${unknown ? `<h2 class="card-head">Kloppen je zones?</h2>
-      <p class="session-detail">Voeg een paar recente rustige lopen toe, met hartslag. Dan krijgt elke zone jouw eigen tempo.</p>
+      <p class="session-detail">${count ? `Je hebt ${count} ${count===1?'loop':'lopen'} toegevoegd. Voor je zones is een rustige loop met hartslag nodig.` : 'Voeg een paar recente rustige lopen toe, met hartslag. Dan krijgt elke zone jouw eigen tempo.'}</p>
       <button type="button" class="btn secondary full" id="learnAddBtn">Recente lopen toevoegen</button>` : ''}
     ${max ? `<p class="extra-warn">Je mat ${max} bpm, hoger dan de geschatte maximale hartslag van ${calculateMaxHr()}. Daardoor liggen je zones te laag.</p>
       <button type="button" class="btn secondary full" id="learnMaxBtn">Gebruik ${max} als maximum</button>` : ''}`;
-  if($('learnAddBtn')) $('learnAddBtn').onclick = openHistorySheet;
+  if($('learnAddBtn')) $('learnAddBtn').onclick = ()=>openHistorySheet();
   if($('learnMaxBtn')) $('learnMaxBtn').onclick = () => undoable('Maximale hartslag aangepast', ()=>{ state.maxHrOverride = max; });
 }
 
-function openHistorySheet(){
-  clearErrors($('historyForm'));
+// ---- het venster ----
+const HIST_FIELDS = ['histH','histM','histS','histPaceM','histPaceS','histDistance','histHr'];
+function histModeChanged(){
+  const pace = document.querySelector('input[name="histMode"]:checked').value === 'pace';
+  $('histTimeWrap').hidden = pace;
+  $('histPaceWrap').hidden = !pace;
+  clearHistoryErrors();
+}
+function clearHistoryErrors(){
+  $('historyForm').querySelectorAll('[aria-invalid]').forEach(e => { e.removeAttribute('aria-invalid'); e.removeAttribute('aria-describedby'); });
+  $('histErrors').textContent = '';
+}
+function fillHistoryForm(run){
+  $('histEditId').value = run ? run.id : '';
+  $('histSubmit').textContent = run ? 'Wijziging opslaan' : 'Loop toevoegen';
+  $('histDate').value = run ? run.date : isoDate(new Date());
+  HIST_FIELDS.forEach(id => $(id).value = '');
+  document.querySelector('input[name="histMode"][value="time"]').checked = true;
+  histModeChanged();
+  if(!run) return;
+  const sec = Math.round(run.timeSec);
+  $('histDistance').value = run.distance;
+  $('histH').value = Math.floor(sec/3600) || '';
+  $('histM').value = Math.floor(sec % 3600 / 60);
+  $('histS').value = sec % 60;
+  $('histHr').value = run.hr || '';
+}
+// Meldt in het venster zelf wat er veranderde, met de mogelijkheid om het terug te draaien
+let historyBefore = null;
+function historyMessage(text, before){
+  historyBefore = before || null;
+  $('historyStatus').textContent = text;
+  $('historyUndo').hidden = !before;
+}
+function renderHistoryAdded(){
+  const runs = state.history || [], el = $('historyAdded');
+  el.innerHTML = runs.length ? `<h3 class="subhead">Toegevoegd (${runs.length})</h3>${runs.slice(0, 3).map(runRow).join('')}${runs.length > 3 ? '<p class="goal-note">Alle lopen staan bij Profiel, onder “Referentietijden en recente lopen”.</p>' : ''}` : '';
+  bindRunButtons(el, id => {
+    const before = state.history, time = calcPaces()?.raceSec;
+    state.history = withoutRun(id);
+    afterHistoryChange('Loop verwijderd.', time, before);
+  });
+}
+function afterHistoryChange(text, oldTime, before){
+  save(); render(); renderHistoryAdded();
+  const time = calcPaces()?.raceSec;
+  if(time && oldTime && Math.abs(time - oldTime) >= 30){
+    text += ` Je verwachte eindtijd gaat van ${secToTime(oldTime)} naar ${secToTime(time)}.`;
+    if(Math.abs(time - oldTime) / oldTime > 0.03) text += ' Dat is een grote sprong: controleer afstand en tijd.';
+  } else if(time && !oldTime) text += ` Je verwachte eindtijd is nu ${secToTime(time)}.`;
+  historyMessage(text, before);
+}
+
+function openHistorySheet(run){
   $('historyForm').reset();
-  $('histDate').value = isoDate(new Date());
-  $('historyStatus').textContent = '';
-  openDialog('historyOverlay');
+  fillHistoryForm(run);
+  historyMessage('');
+  renderHistoryAdded();
+  if(!$('historyOverlay').open) openDialog('historyOverlay');
   $('historyOverlay').scrollTop = 0;
 }
 
 function saveHistoryRun(){
-  clearErrors($('historyForm'));
-  const date = $('histDate').value, distance = parseNumber($('histDistance').value), timeSec = parseTimeToSec($('histTime').value.trim());
+  clearHistoryErrors();
+  const errors = [];
+  const invalid = (ids, message) => {
+    ids.forEach(id => { $(id).setAttribute('aria-invalid','true'); $(id).setAttribute('aria-describedby','histErrors'); });
+    errors.push({ id: ids[0], message });
+  };
+  const num = id => $(id).value === '' ? 0 : Number($(id).value);
+  const date = $('histDate').value, distance = parseNumber($('histDistance').value);
+  const pace = document.querySelector('input[name="histMode"]:checked').value === 'pace';
   const hrRaw = $('histHr').value.trim(), hr = hrRaw ? parseInt(hrRaw, 10) : null;
-  const oldest = isoDate(addDays(new Date(), -120));
-  if(!date || date < oldest || date > isoDate(new Date())) fieldError($('histDate'), 'Kies een datum in de afgelopen vier maanden.');
-  if(!(distance >= 1)) fieldError($('histDistance'), 'Vul de afstand in kilometers in.');
-  if(!timeSec || (distance >= 1 && !(timeSec/distance >= 150 && timeSec/distance <= 900))) fieldError($('histTime'), 'Vul de tijd in als mm:ss of u:mm:ss.');
-  if(hrRaw && !(hr >= 60 && hr <= 230)) fieldError($('histHr'), 'Vul een hartslag tussen 60 en 230 in.');
-  const invalid = $('historyForm').querySelector('[aria-invalid="true"]');
-  if(invalid){ invalid.focus(); return; }
-  const added = addHistory([{date, distance, timeSec, hr, maxHr:null, source:'hand'}]);
-  save(); render();
-  $('historyStatus').textContent = added ? 'Loop toegevoegd.' : 'Deze loop staat er al.';
-  ['histDistance','histTime','histHr'].forEach(id => $(id).value = '');
+  if(!date || date < isoDate(addDays(new Date(), -120)) || date > isoDate(new Date())) invalid(['histDate'], 'Kies een datum in de afgelopen vier maanden.');
+  if(!(distance >= 1)) invalid(['histDistance'], 'Vul de afstand in kilometers in.');
+  let timeSec = 0;
+  if(pace){
+    const perKm = num('histPaceM')*60 + num('histPaceS');
+    if(!(perKm >= 150 && perKm <= 900) || num('histPaceS') > 59) invalid(['histPaceM','histPaceS'], 'Vul je tempo in, tussen 2:30 en 15:00 per km.');
+    else timeSec = Math.round(perKm * distance);
+  } else {
+    timeSec = num('histH')*3600 + num('histM')*60 + num('histS');
+    const perKm = timeSec / distance;
+    if(!timeSec || num('histS') > 59) invalid(['histH','histM','histS'], 'Vul je tijd in uren, minuten en seconden in.');
+    else if(distance >= 1 && !(perKm >= 150 && perKm <= 900)) invalid(['histH','histM','histS'], `Dat is ${secToPace(perKm)} per km. Klopt de tijd en de afstand?`);
+  }
+  if(hrRaw && !(hr >= 60 && hr <= 230)) invalid(['histHr'], 'Vul een hartslag tussen 60 en 230 in.');
+  if(errors.length){
+    $('histErrors').textContent = errors.map(e => e.message).join(' ');
+    $(errors[0].id).focus();
+    return;
+  }
+  const before = state.history || [], oldTime = calcPaces()?.raceSec;
+  const old = before.find(r => r.id === $('histEditId').value);
+  state.history = old ? withoutRun(old.id) : [...before];
+  const run = { ...old, date, distance, timeSec, hr, maxHr: old && old.hr === hr ? old.maxHr : null, source: old ? old.source : 'hand' };
+  if(!addHistory([run])){ state.history = before; historyMessage('Deze loop staat er al.'); return; }
+  fillHistoryForm(null);
+  afterHistoryChange(old ? 'Wijziging opgeslagen.' : `Toegevoegd: ${km(distance)} in ${secToTime(timeSec)}.`, oldTime, before);
 }
 
 async function importRuns(files){
-  let found = [];
+  if(!files.length) return;
+  let found = [], failed = 0;
   for(const file of files){
-    const text = await file.text();
-    found = found.concat(/\.gpx$/i.test(file.name) ? parseGpx(text) : parseStravaCsv(text));
+    try {
+      const text = await file.text();
+      found = found.concat(/\.gpx$/i.test(file.name) ? parseGpx(text) : parseStravaCsv(text));
+    } catch(err){ failed++; }
   }
+  const before = state.history || [], oldTime = calcPaces()?.raceSec;
+  state.history = [...before];
   const added = addHistory(found);
-  save(); render();
-  $('historyStatus').textContent = added
-    ? `${added} ${added===1?'loop':'lopen'} toegevoegd${found.some(r => r.hr) ? '' : '. Zonder hartslag kan de app je zone 2 niet leren'}.`
-    : 'Geen nieuwe lopen van de laatste vier maanden gevonden in dit bestand.';
+  const source = `uit ${files.length} ${files.length===1?'bestand':'bestanden'}`;
+  const problem = failed ? ` ${failed} ${failed===1?'bestand kon':'bestanden konden'} niet worden gelezen.` : '';
+  if(!added){
+    state.history = before;
+    historyMessage(`Geen nieuwe lopen van de laatste vier maanden gevonden.${problem}`);
+    return;
+  }
+  afterHistoryChange(`${added} ${added===1?'loop':'lopen'} toegevoegd ${source}${found.some(r => r.hr) ? '' : ', zonder hartslag'}.${problem}`, oldTime, before);
 }
 
 // ---------- VAKANTIE EN PAUZES ----------
@@ -3416,6 +3541,7 @@ function renderHistory(){
   ((state.extras && state.extras[0]) || []).filter(isDone).forEach(ext => {
     rows.push({date:ext.date, label:ext.isSport ? ext.sportName : ext.label || 'Eerdere training', planned:ext.distance, log:ext, sessionDef:null, isExtra:true, isSport:ext.isSport});
   });
+  (state.history || []).forEach(run => rows.push({date:run.date, label:'Toegevoegde loop', log:run, run}));
   rows.sort((a,b)=> new Date(b.date)-new Date(a.date));
 
   const wrap = $('historyWrap');
@@ -3427,6 +3553,11 @@ function renderHistory(){
 
   const feelText = {easy:'Makkelijker dan verwacht', hard:'Zwaarder dan verwacht', right:'Zoals gepland'};
   wrap.innerHTML = `<ul class="log-list">${rows.map(r => {
+    if(r.run) return `<li>
+      <div class="log-head"><span>${r.label}</span><span>${fmtDate(r.date)}</span></div>
+      <div class="log-meta">${logSummary(r.log, false)}</div>
+      <button type="button" class="btn plain edit-run" data-id="${esc(r.run.id)}" aria-label="Bewerk loop van ${fmtDate(r.date)}">Bewerk</button>
+    </li>`;
     let score = '';
     if (!r.log.skipped && !r.isSport) {
       const d = r.isExtra ? calcSessionScoreDetails(r.log, null, 2) : calcSessionScoreDetails(r.log, r.planned, getTargetZoneNum(r.sessionDef));
@@ -3443,6 +3574,7 @@ function renderHistory(){
       ${score}
     </li>`;
   }).join('')}</ul>`;
+  wrap.querySelectorAll('.edit-run').forEach(btn => btn.onclick = () => openHistorySheet(state.history.find(r => r.id === btn.dataset.id)));
 }
 
 // ---------- ONBOARDING ----------
@@ -3675,7 +3807,16 @@ function setupEventListeners() {
 
   $('historyForm').addEventListener('submit', e=>{ e.preventDefault(); saveHistoryRun(); });
   $('histFile').onchange = e => importRuns([...e.target.files]).then(()=>{ e.target.value = ''; });
-  $('addHistoryBtn').onclick = openHistorySheet;
+  // iOS maakt GPX-bestanden soms onkiesbaar als er een bestandsfilter op staat
+  if(/iP(hone|ad|od)/.test(navigator.userAgent)) $('histFile').removeAttribute('accept');
+  $('histFileBtn').onclick = ()=>$('histFile').click();
+  $('addHistoryBtn').onclick = ()=>openHistorySheet();
+  document.querySelectorAll('input[name="histMode"]').forEach(r => r.onchange = histModeChanged);
+  $('historyUndo').onclick = ()=>{
+    state.history = historyBefore;
+    save(); render(); renderHistoryAdded(); fillHistoryForm(null);
+    historyMessage('Hersteld.');
+  };
 
   $('addBreakBtn').onclick = ()=>openBreakSheet(null);
   $('breakForm').addEventListener('submit', e=>{ e.preventDefault(); saveBreak(); });

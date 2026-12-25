@@ -3,13 +3,17 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const axeSrc = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const URL = require('url').pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+// Via een lokale webserver: vanaf file:// bewaart Chromium de opslag niet betrouwbaar na herladen
+const server = require('http').createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end(fs.readFileSync(path.join(__dirname, '..', 'index.html'))); });
+let URL;
 const OUT = path.join(__dirname, 'screenshots');
 fs.mkdirSync(OUT, { recursive: true });
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 (async () => {
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  URL = `http://127.0.0.1:${server.address().port}/`;
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'nl-NL', timezoneId: 'Europe/Amsterdam' });
   const data = { currentUsername: 'Test', allData: { Test: { targetDistance: 42.195, startDate: iso(0), raceDate: iso(112), age: 35, gender: 'man',
@@ -58,4 +62,5 @@ const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   await sheet(); await p.fill('#goalTime', '3:50:00'); await shot('9-streeftijd-donker'); await axe('streeftijdvenster donker');
   ok(!errors.length, 'geen JavaScript-fouten ' + errors.join('; '));
   await b.close();
+  server.close();
 })();
