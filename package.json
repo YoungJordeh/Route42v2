@@ -1,6 +1,6 @@
 {
   "name": "route42",
   "private": true,
-  "scripts": { "test": "node tests/calc-test.js && node tests/browser-test.js && node tests/goal-test.js && node tests/break-test.js && node tests/load-test.js && node tests/learn-test.js" },
+  "scripts": { "test": "node tests/calc-test.js && node tests/browser-test.js && node tests/goal-test.js && node tests/break-test.js && node tests/load-test.js && node tests/learn-test.js && node tests/migrate-test.js" },
   "devDependencies": { "axe-core": "^4.14.1", "playwright": "^1.63.0" }
 }

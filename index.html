@@ -3556,6 +3556,16 @@ function renderHistory(){
       if(isDone(ext)) rows.push({date:ext.date, label:ext.isSport ? ext.sportName : 'Extra training', planned:ext.distance, log:ext, sessionDef:null, isExtra:true, isSport:ext.isSport});
     });
   });
+  // Logs uit weken die niet (meer) in het schema zitten blijven gewoon zichtbaar
+  const inPlan = week => currentPlan.some(w => w.weekNum === week);
+  Object.entries(state.logs || {}).forEach(([key, log]) => {
+    const week = +key.slice(1).split('-')[0];
+    if(!inPlan(week)) rows.push({date:log.date, label:log.plan?.label || 'Eerdere training', planned:log.distance, log, sessionDef:null, isExtra:true, isSport:false});
+  });
+  Object.entries(state.extras || {}).forEach(([week, list]) => {
+    if(+week === 0 || inPlan(+week)) return;
+    list.filter(isDone).forEach(ext => rows.push({date:ext.date, label:ext.isSport ? ext.sportName : ext.label || 'Extra training', planned:ext.distance, log:ext, sessionDef:null, isExtra:true, isSport:ext.isSport}));
+  });
   // Trainingen van vóór dit plan
   ((state.extras && state.extras[0]) || []).filter(isDone).forEach(ext => {
     rows.push({date:ext.date, label:ext.isSport ? ext.sportName : ext.label || 'Eerdere training', planned:ext.distance, log:ext, sessionDef:null, isExtra:true, isSport:ext.isSport});
@@ -3966,6 +3976,17 @@ async function save(){
   await persist();
 }
 
+// Eén keer een kopie van gegevens die nog van de vorige versie zijn, voordat deze versie iets opslaat
+const BACKUP_KEY = STORAGE_KEY + '-voor-v2';
+function backupOldData(raw){
+  try{
+    if(!raw || localStorage.getItem(BACKUP_KEY)) return;
+    let old = true; // onleesbare gegevens bewaren we ook
+    try{ const d = JSON.parse(raw); old = Object.values(d.allData || { s: d }).every(u => !u || u.history === undefined); }catch(e){}
+    if(old) localStorage.setItem(BACKUP_KEY, raw);
+  }catch(err){ console.warn('Kopie maken mislukt', err); }
+}
+
 async function load(){
   try{
     let raw = null;
@@ -3975,6 +3996,7 @@ async function load(){
     } else {
       raw = localStorage.getItem(STORAGE_KEY);
     }
+    backupOldData(raw);
     
     if(raw) {
         const parsed = JSON.parse(raw);
